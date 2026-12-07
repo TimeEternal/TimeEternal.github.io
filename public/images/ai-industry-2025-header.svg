@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="1200" height="630" fill="#1a1a2e"/>
+  
+  <!-- Simple neural network pattern -->
+  <circle cx="300" cy="200" r="12" fill="#4cc9f0"/>
+  <circle cx="600" cy="150" r="12" fill="#4361ee"/>
+  <circle cx="900" cy="200" r="12" fill="#3a0ca3"/>
+  <circle cx="450" cy="350" r="12" fill="#f72585"/>
+  <circle cx="750" cy="350" r="12" fill="#4cc9f0"/>
+  
+  <!-- Connections -->
+  <line x1="300" y1="200" x2="600" y2="150" stroke="#4cc9f0" stroke-width="2" opacity="0.7"/>
+  <line x1="600" y1="150" x2="900" y2="200" stroke="#4361ee" stroke-width="2" opacity="0.7"/>
+  <line x1="300" y1="200" x2="450" y2="350" stroke="#f72585" stroke-width="2" opacity="0.7"/>
+  <line x1="900" y1="200" x2="750" y2="350" stroke="#4cc9f0" stroke-width="2" opacity="0.7"/>
+  <line x1="450" y1="350" x2="750" y2="350" stroke="#3a0ca3" stroke-width="2" opacity="0.7"/>
+  
+  <!-- Title -->
+  <text x="600" y="100" font-family="Arial, sans-serif" font-size="40" font-weight="bold" fill="white" text-anchor="middle">AI Industry 2025-2026</text>
+  <text x="600" y="550" font-family="Arial, sans-serif" font-size="24" fill="#4cc9f0" text-anchor="middle">Major Breakthroughs & Trends</text>
+</svg>
