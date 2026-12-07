@@ -1,0 +1,60 @@
+<svg width="441.80" height="186.80" style="background:#f7fbfe" role="img" aria-label="AOI 收包循环的三类工作：新增、移动和移除。"
+ viewBox="0.00 0.00 441.80 186.80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 172.4)">
+<title>G</title>
+<!-- P -->
+<g id="node1" class="node">
+<title>P</title>
+<path fill="#cfe7fd" stroke="#8ea7c3" d="M245,-158C245,-158 168,-158 168,-158 162,-158 156,-152 156,-146 156,-146 156,-134 156,-134 156,-128 162,-122 168,-122 168,-122 245,-122 245,-122 251,-122 257,-128 257,-134 257,-134 257,-146 257,-146 257,-152 251,-158 245,-158"/>
+<text text-anchor="middle" x="206.5" y="-136.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">收到 AOI 更新</text>
+</g>
+<!-- A -->
+<g id="node2" class="node">
+<title>A</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M231.5,-97C231.5,-97 181.5,-97 181.5,-97 175.5,-97 169.5,-91 169.5,-85 169.5,-85 169.5,-73 169.5,-73 169.5,-67 175.5,-61 181.5,-61 181.5,-61 231.5,-61 231.5,-61 237.5,-61 243.5,-67 243.5,-73 243.5,-73 243.5,-85 243.5,-85 243.5,-91 237.5,-97 231.5,-97"/>
+<text text-anchor="middle" x="206.5" y="-75.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">逐条消费</text>
+</g>
+<!-- P&#45;&gt;A -->
+<g id="edge1" class="edge">
+<title>P&#45;&gt;A</title>
+<path fill="none" stroke="#5b7795" d="M206.5,-121.93C206.5,-116.36 206.5,-110.05 206.5,-104.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="208.81,-103.83 206.5,-97.23 204.19,-103.83 208.81,-103.83"/>
+</g>
+<!-- M -->
+<g id="node3" class="node">
+<title>M</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M113,-36C113,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 113,0 113,0 119,0 125,-6 125,-12 125,-12 125,-24 125,-24 125,-30 119,-36 113,-36"/>
+<text text-anchor="middle" x="62.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">新增：注册与创建</text>
+</g>
+<!-- A&#45;&gt;M -->
+<g id="edge2" class="edge">
+<title>A&#45;&gt;M</title>
+<path fill="none" stroke="#5b7795" d="M169.42,-62.81C151.37,-55.41 129.46,-46.44 110.19,-38.54"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="111.01,-36.38 104.03,-36.02 109.26,-40.66 111.01,-36.38"/>
+</g>
+<!-- N -->
+<g id="node4" class="node">
+<title>N</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M257,-36C257,-36 156,-36 156,-36 150,-36 144,-30 144,-24 144,-24 144,-12 144,-12 144,-6 150,0 156,0 156,0 257,0 257,0 263,0 269,-6 269,-12 269,-12 269,-24 269,-24 269,-30 263,-36 257,-36"/>
+<text text-anchor="middle" x="206.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">移动：状态与表现</text>
+</g>
+<!-- A&#45;&gt;N -->
+<g id="edge3" class="edge">
+<title>A&#45;&gt;N</title>
+<path fill="none" stroke="#5b7795" d="M206.5,-60.93C206.5,-55.36 206.5,-49.05 206.5,-43.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="208.81,-42.83 206.5,-36.23 204.19,-42.83 208.81,-42.83"/>
+</g>
+<!-- O -->
+<g id="node5" class="node">
+<title>O</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M401,-36C401,-36 300,-36 300,-36 294,-36 288,-30 288,-24 288,-24 288,-12 288,-12 288,-6 294,0 300,0 300,0 401,0 401,0 407,0 413,-6 413,-12 413,-12 413,-24 413,-24 413,-30 407,-36 401,-36"/>
+<text text-anchor="middle" x="350.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">移除：摘除与回收</text>
+</g>
+<!-- A&#45;&gt;O -->
+<g id="edge4" class="edge">
+<title>A&#45;&gt;O</title>
+<path fill="none" stroke="#5b7795" d="M243.58,-62.81C261.63,-55.41 283.54,-46.44 302.81,-38.54"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="303.74,-40.66 308.97,-36.02 301.99,-36.38 303.74,-40.66"/>
+</g>
+</g>
+</svg>
