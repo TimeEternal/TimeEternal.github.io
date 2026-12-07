@@ -1,7 +1,7 @@
 ---
 title: 深入理解 BatchRendererGroup：从渲染批处理的前世今生说起
 published: 2026-03-13
-description: "从早期的 Draw Call 优化到 BatchRendererGroup，全面解析渲染批处理技术的演进与优化原理。"
+description: "从早期的 Draw Call 优化到 BatchRendererGroup，比较 GPU Instancing、SRP Batcher 与 BRG 的分工，附实例颜色验证和性能选型建议。"
 image: "/images/ai-industry-2025-header.png"
 tags: ["Unity", "图形渲染", "GPU优化", "BatchRendererGroup", "SRP", "DOTS", "性能优化"]
 category: 图形编程
@@ -12,17 +12,13 @@ draft: false
 
 ## 引言
 
-如果你曾在 Unity 中尝试渲染成千上万个相同的物体——无论是草地、粒子效果还是小行星带——你一定会遇到一个核心问题：**Draw Call 过多导致的性能瓶颈**。
+先在目标设备上查清成本落在哪里：主线程准备物体和剔除、渲染线程提交命令，还是 GPU 实际绘制。Draw Call 多值得排查，但光看数量不能判断瓶颈。
 
-BatchRendererGroup（BRG）是 Unity 在 2022.1 版本中引入的底层渲染 API，它代表了 Unity 渲染优化技术的最新阶段。但要真正理解它解决了什么问题，我们需要从渲染批处理的历史说起。
+- **网格、材质相同，差异主要在位置和颜色**：优先验证 GPU Instancing。
+- **项目已使用 SRP，材质参数变化多**：先看 SRP Batcher 能否降低提交成本，不必要求 Draw Call 数量下降。
+- **实例数量大，Transform、剔除或数据上传已测出瓶颈**：再评估 BatchRendererGroup（BRG），同时预算实例数据、可见性与缓冲区管理的复杂度。
 
-本文将从以下几个方面进行事无巨细的讲解：
-
-1. **渲染批处理的历史演变**：从最原始的 Draw Call 到 BRG 的完整技术演进
-2. **每种技术的核心原理与局限性**
-3. **BatchRendererGroup 的设计哲学与实现细节**
-4. **结合 OpenGL Instancing 的底层原理**
-5. **实际性能对比与最佳实践**
+第一部分解释各方案的成本差异，第二部分说明 BRG 的数据流；已有项目需要做选型，可以直接看第三和第五部分。本文中的显式 DrawMeshInstanced 片段用于解释旧接口的数据传递，新项目以所用 Unity 版本的接口文档为准。
 
 ---
 
@@ -221,19 +217,18 @@ glDrawArraysInstanced(GL_TRIANGLES, 0, 6, 100);
 **Unity 中的使用**：
 
 ```csharp
-MaterialPropertyBlock props = new MaterialPropertyBlock();
-MeshRenderer renderer;
+// matrices[i] 与 colors[i] 对应同一实例。
+var properties = new MaterialPropertyBlock();
+properties.SetVectorArray("_InstanceColor", colors); // Vector4[]
 
-foreach (var obj in objects)
-{
-    props.SetColor("_Color", obj.color);
-    props.SetMatrix("_ObjectToWorld", obj.transform.localToWorldMatrix);
-    renderer.SetPropertyBlock(props);
-}
-
-// 使用 Graphics.DrawMeshInstanced
-Graphics.DrawMeshInstanced(mesh, 0, material, matrices, count);
+// mesh、material、matrices、colors 由调用方准备；count 不超过 1023。
+material.enableInstancing = true;
+Graphics.DrawMeshInstanced(mesh, 0, material, matrices, count, properties);
 ```
+
+Shader 也要把 `_InstanceColor` 声明为实例属性（如使用 `UNITY_DEFINE_INSTANCED_PROP`），并设置、传递和读取对应的实例 ID。这里是**显式绘制**，`Renderer.SetPropertyBlock` 只作用于对应的 Renderer，不会给独立的 DrawMeshInstanced 调用传值。
+
+先用同一网格、同一材质画两个不同颜色的实例，再查 Frame Debugger 的实例化绘制记录。这样能分别验证画面数据和实际渲染路径。参考 [Unity 2022.3 绘制接口](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Graphics.DrawMeshInstanced.html) 与 [实例化 Shader](https://docs.unity3d.com/2022.3/Documentation/Manual/gpu-instancing-shader.html)。
 
 **性能对比**（LearnOpenGL 示例）：
 
@@ -601,14 +596,14 @@ public class SimpleBRGExample : MonoBehaviour
 
 ### 3.1 测试场景：Boids 模拟
 
-以下是基于实际测试的性能数据（来源：gamedev.center）：
+下表保留原文引用的 gamedev.center Boids 示例结果。文中未给出完整硬件、管线和构建设置，不能当作可复现的项目基准，也不能推出 BRG 一定比显式实例化更快。选型时请在同一 Player 构建、相机、可见实例数和数据更新频率下复测，分别记录主线程、渲染线程与 GPU 时间。
 
 **测试配置**：
 - 2000 个实例
 - 每帧更新所有位置
 - 使用 Job System + Burst
 
-| 方法 | PlayerLoop 时间 | Update 时间 | 渲染时间 |
+| 方法 | PlayerLoop 时间 | Update 时间 | 渲染时间（原示例口径） |
 |------|----------------|-------------|----------|
 | GameObjects | 15-20ms | 0.24ms | 12-15ms |
 | Graphics.DrawMeshInstanced | 2-3ms | 0.5ms | 1-2ms |
@@ -628,7 +623,7 @@ Rendering: 4-5ms                          ← 每个对象独立绘制
 
 ```
 Update (并行 Job): 0.3ms                  ← 数据导向更新
-Rendering: 2ms                            ← 单次 Draw Call
+Rendering: 2ms                            ← 原示例记录；命令数要实查
 ```
 
 ### 3.3 BRG 优化技巧
