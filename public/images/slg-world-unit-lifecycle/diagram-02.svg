@@ -1,0 +1,60 @@
+<svg width="416.30" height="125.80" style="background:#f7fbfe" role="img" aria-label="依赖、成本尖峰、边缘重建分别由不同机制处理。"
+ viewBox="0.00 0.00 416.30 125.80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 111.4)">
+<title>G</title>
+<!-- A -->
+<g id="node1" class="node">
+<title>A</title>
+<path fill="#f9dcce" stroke="#8ea7c3" d="M87.5,-97C87.5,-97 37.5,-97 37.5,-97 31.5,-97 25.5,-91 25.5,-85 25.5,-85 25.5,-73 25.5,-73 25.5,-67 31.5,-61 37.5,-61 37.5,-61 87.5,-61 87.5,-61 93.5,-61 99.5,-67 99.5,-73 99.5,-73 99.5,-85 99.5,-85 99.5,-91 93.5,-97 87.5,-97"/>
+<text text-anchor="middle" x="62.5" y="-75.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">包内依赖</text>
+</g>
+<!-- X -->
+<g id="node4" class="node">
+<title>X</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M113,-36C113,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 113,0 113,0 119,0 125,-6 125,-12 125,-12 125,-24 125,-24 125,-30 119,-36 113,-36"/>
+<text text-anchor="middle" x="62.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">先新增，其余保序</text>
+</g>
+<!-- A&#45;&gt;X -->
+<g id="edge1" class="edge">
+<title>A&#45;&gt;X</title>
+<path fill="none" stroke="#5b7795" d="M62.5,-60.93C62.5,-55.36 62.5,-49.05 62.5,-43.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="64.81,-42.83 62.5,-36.23 60.19,-42.83 64.81,-42.83"/>
+</g>
+<!-- B -->
+<g id="node2" class="node">
+<title>B</title>
+<path fill="#f9dcce" stroke="#8ea7c3" d="M225.5,-97C225.5,-97 175.5,-97 175.5,-97 169.5,-97 163.5,-91 163.5,-85 163.5,-85 163.5,-73 163.5,-73 163.5,-67 169.5,-61 175.5,-61 175.5,-61 225.5,-61 225.5,-61 231.5,-61 237.5,-67 237.5,-73 237.5,-73 237.5,-85 237.5,-85 237.5,-91 231.5,-97 225.5,-97"/>
+<text text-anchor="middle" x="200.5" y="-75.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">同帧尖峰</text>
+</g>
+<!-- Y -->
+<g id="node5" class="node">
+<title>Y</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M244.5,-36C244.5,-36 156.5,-36 156.5,-36 150.5,-36 144.5,-30 144.5,-24 144.5,-24 144.5,-12 144.5,-12 144.5,-6 150.5,0 156.5,0 156.5,0 244.5,0 244.5,0 250.5,0 256.5,-6 256.5,-12 256.5,-12 256.5,-24 256.5,-24 256.5,-30 250.5,-36 244.5,-36"/>
+<text text-anchor="middle" x="200.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">逻辑与回收分离</text>
+</g>
+<!-- B&#45;&gt;Y -->
+<g id="edge2" class="edge">
+<title>B&#45;&gt;Y</title>
+<path fill="none" stroke="#5b7795" d="M200.5,-60.93C200.5,-55.36 200.5,-49.05 200.5,-43.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="202.81,-42.83 200.5,-36.23 198.19,-42.83 202.81,-42.83"/>
+</g>
+<!-- C -->
+<g id="node3" class="node">
+<title>C</title>
+<path fill="#f9dcce" stroke="#8ea7c3" d="M369,-97C369,-97 294,-97 294,-97 288,-97 282,-91 282,-85 282,-85 282,-73 282,-73 282,-67 288,-61 294,-61 294,-61 369,-61 369,-61 375,-61 381,-67 381,-73 381,-73 381,-85 381,-85 381,-91 375,-97 369,-97"/>
+<text text-anchor="middle" x="331.5" y="-75.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">边缘反复重建</text>
+</g>
+<!-- Z -->
+<g id="node6" class="node">
+<title>Z</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M375.5,-36C375.5,-36 287.5,-36 287.5,-36 281.5,-36 275.5,-30 275.5,-24 275.5,-24 275.5,-12 275.5,-12 275.5,-6 281.5,0 287.5,0 287.5,0 375.5,0 375.5,0 381.5,0 387.5,-6 387.5,-12 387.5,-12 387.5,-24 387.5,-24 387.5,-30 381.5,-36 375.5,-36"/>
+<text text-anchor="middle" x="331.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">同单位短时复用</text>
+</g>
+<!-- C&#45;&gt;Z -->
+<g id="edge3" class="edge">
+<title>C&#45;&gt;Z</title>
+<path fill="none" stroke="#5b7795" d="M331.5,-60.93C331.5,-55.36 331.5,-49.05 331.5,-43.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="333.81,-42.83 331.5,-36.23 329.19,-42.83 333.81,-42.83"/>
+</g>
+</g>
+</svg>

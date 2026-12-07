@@ -1,0 +1,84 @@
+<svg width="403.30" height="247.80" style="background:#f7fbfe" role="img" aria-label="只有同单位重入且通过资格检查，才接回原实例。"
+ viewBox="0.00 0.00 403.30 247.80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 233.4)">
+<title>G</title>
+<!-- A -->
+<g id="node1" class="node">
+<title>A</title>
+<path fill="#cfe7fd" stroke="#8ea7c3" d="M302.5,-219C302.5,-219 214.5,-219 214.5,-219 208.5,-219 202.5,-213 202.5,-207 202.5,-207 202.5,-195 202.5,-195 202.5,-189 208.5,-183 214.5,-183 214.5,-183 302.5,-183 302.5,-183 308.5,-183 314.5,-189 314.5,-195 314.5,-195 314.5,-207 314.5,-207 314.5,-213 308.5,-219 302.5,-219"/>
+<text text-anchor="middle" x="258.5" y="-197.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">短时留存原实例</text>
+</g>
+<!-- X -->
+<g id="node2" class="node">
+<title>X</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M257,-158C257,-158 182,-158 182,-158 176,-158 170,-152 170,-146 170,-146 170,-134 170,-134 170,-128 176,-122 182,-122 182,-122 257,-122 257,-122 263,-122 269,-128 269,-134 269,-134 269,-146 269,-146 269,-152 263,-158 257,-158"/>
+<text text-anchor="middle" x="219.5" y="-136.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">同一单位重入</text>
+</g>
+<!-- A&#45;&gt;X -->
+<g id="edge1" class="edge">
+<title>A&#45;&gt;X</title>
+<path fill="none" stroke="#5b7795" d="M247.22,-182.93C243.29,-176.99 238.82,-170.23 234.63,-163.89"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="236.46,-162.46 230.89,-158.23 232.6,-165.01 236.46,-162.46"/>
+</g>
+<!-- Y -->
+<g id="node3" class="node">
+<title>Y</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M340,-97C340,-97 303,-97 303,-97 297,-97 291,-91 291,-85 291,-85 291,-73 291,-73 291,-67 297,-61 303,-61 303,-61 340,-61 340,-61 346,-61 352,-67 352,-73 352,-73 352,-85 352,-85 352,-91 346,-97 340,-97"/>
+<text text-anchor="middle" x="321.5" y="-75.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">未取回</text>
+</g>
+<!-- A&#45;&gt;Y -->
+<g id="edge2" class="edge">
+<title>A&#45;&gt;Y</title>
+<path fill="none" stroke="#5b7795" d="M267.53,-182.81C278.52,-161.87 297.13,-126.41 309.37,-103.1"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="311.47,-104.08 312.49,-97.16 307.38,-101.93 311.47,-104.08"/>
+</g>
+<!-- P -->
+<g id="node4" class="node">
+<title>P</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M250.5,-97C250.5,-97 162.5,-97 162.5,-97 156.5,-97 150.5,-91 150.5,-85 150.5,-85 150.5,-73 150.5,-73 150.5,-67 156.5,-61 162.5,-61 162.5,-61 250.5,-61 250.5,-61 256.5,-61 262.5,-67 262.5,-73 262.5,-73 262.5,-85 262.5,-85 262.5,-91 256.5,-97 250.5,-97"/>
+<text text-anchor="middle" x="206.5" y="-75.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">按既有规则检查</text>
+</g>
+<!-- X&#45;&gt;P -->
+<g id="edge3" class="edge">
+<title>X&#45;&gt;P</title>
+<path fill="none" stroke="#5b7795" d="M215.74,-121.93C214.51,-116.36 213.12,-110.05 211.8,-104.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="213.97,-103.18 210.3,-97.23 209.46,-104.17 213.97,-103.18"/>
+</g>
+<!-- Q -->
+<g id="node5" class="node">
+<title>Q</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M362.5,-36C362.5,-36 300.5,-36 300.5,-36 294.5,-36 288.5,-30 288.5,-24 288.5,-24 288.5,-12 288.5,-12 288.5,-6 294.5,0 300.5,0 300.5,0 362.5,0 362.5,0 368.5,0 374.5,-6 374.5,-12 374.5,-12 374.5,-24 374.5,-24 374.5,-30 368.5,-36 362.5,-36"/>
+<text text-anchor="middle" x="331.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">回收原实例</text>
+</g>
+<!-- Y&#45;&gt;Q -->
+<g id="edge4" class="edge">
+<title>Y&#45;&gt;Q</title>
+<path fill="none" stroke="#5b7795" d="M324.39,-60.93C325.34,-55.36 326.41,-49.05 327.42,-43.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="329.75,-43.12 328.58,-36.23 325.2,-42.35 329.75,-43.12"/>
+</g>
+<!-- R -->
+<g id="node6" class="node">
+<title>R</title>
+<path fill="#cdeee0" stroke="#8ea7c3" d="M113,-36C113,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 113,0 113,0 119,0 125,-6 125,-12 125,-12 125,-24 125,-24 125,-30 119,-36 113,-36"/>
+<text text-anchor="middle" x="62.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">符合：接回原实例</text>
+</g>
+<!-- P&#45;&gt;R -->
+<g id="edge5" class="edge">
+<title>P&#45;&gt;R</title>
+<path fill="none" stroke="#5b7795" d="M164.85,-60.93C147.83,-53.96 128.05,-45.86 110.44,-38.64"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="111.04,-36.39 104.06,-36.03 109.29,-40.67 111.04,-36.39"/>
+</g>
+<!-- S -->
+<g id="node7" class="node">
+<title>S</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M257,-36C257,-36 156,-36 156,-36 150,-36 144,-30 144,-24 144,-24 144,-12 144,-12 144,-6 150,0 156,0 156,0 257,0 257,0 263,0 269,-6 269,-12 269,-12 269,-24 269,-24 269,-30 263,-36 257,-36"/>
+<text text-anchor="middle" x="206.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">不符合：正常准备</text>
+</g>
+<!-- P&#45;&gt;S -->
+<g id="edge6" class="edge">
+<title>P&#45;&gt;S</title>
+<path fill="none" stroke="#5b7795" d="M206.5,-60.93C206.5,-55.36 206.5,-49.05 206.5,-43.06"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="208.81,-42.83 206.5,-36.23 204.19,-42.83 208.81,-42.83"/>
+</g>
+</g>
+</svg>

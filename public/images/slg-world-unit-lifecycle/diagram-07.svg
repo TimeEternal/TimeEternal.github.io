@@ -1,0 +1,98 @@
+<svg width="249.80" height="361.80" style="background:#f7fbfe" role="img" aria-label="收包、逻辑、表现和实例回收之间的完整关系。"
+ viewBox="0.00 0.00 249.80 361.80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 347.4)">
+<title>G</title>
+<!-- A -->
+<g id="node1" class="node">
+<title>A</title>
+<path fill="#cfe7fd" stroke="#8ea7c3" d="M113.5,-333C113.5,-333 39.5,-333 39.5,-333 33.5,-333 27.5,-327 27.5,-321 27.5,-321 27.5,-309 27.5,-309 27.5,-303 33.5,-297 39.5,-297 39.5,-297 113.5,-297 113.5,-297 119.5,-297 125.5,-303 125.5,-309 125.5,-309 125.5,-321 125.5,-321 125.5,-327 119.5,-333 113.5,-333"/>
+<text text-anchor="middle" x="76.5" y="-311.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">AOI 更新队列</text>
+</g>
+<!-- B -->
+<g id="node2" class="node">
+<title>B</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M133,-270C133,-270 20,-270 20,-270 14,-270 8,-264 8,-258 8,-258 8,-246 8,-246 8,-240 14,-234 20,-234 20,-234 133,-234 133,-234 139,-234 145,-240 145,-246 145,-246 145,-258 145,-258 145,-264 139,-270 133,-270"/>
+<text text-anchor="middle" x="76.5" y="-248.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">先新增，再原序消费</text>
+</g>
+<!-- A&#45;&gt;B -->
+<g id="edge1" class="edge">
+<title>A&#45;&gt;B</title>
+<path fill="none" stroke="#5b7795" d="M76.5,-296.68C76.5,-290.58 76.5,-283.6 76.5,-277.04"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="78.81,-276.75 76.5,-270.15 74.19,-276.75 78.81,-276.75"/>
+</g>
+<!-- C -->
+<g id="node3" class="node">
+<title>C</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M85,-158C85,-158 24,-158 24,-158 18,-158 12,-152 12,-146 12,-146 12,-134 12,-134 12,-128 18,-122 24,-122 24,-122 85,-122 85,-122 91,-122 97,-128 97,-134 97,-134 97,-146 97,-146 97,-152 91,-158 85,-158"/>
+<text text-anchor="middle" x="54.5" y="-136.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">入场 / 移动</text>
+</g>
+<!-- B&#45;&gt;C -->
+<g id="edge2" class="edge">
+<title>B&#45;&gt;C</title>
+<path fill="none" stroke="#5b7795" d="M73.06,-233.81C69.35,-215.25 63.41,-185.54 59.25,-164.75"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="61.47,-164.09 57.91,-158.07 56.94,-164.99 61.47,-164.09"/>
+</g>
+<!-- D -->
+<g id="node4" class="node">
+<title>D</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M160.5,-207C160.5,-207 110.5,-207 110.5,-207 104.5,-207 98.5,-201 98.5,-195 98.5,-195 98.5,-183 98.5,-183 98.5,-177 104.5,-171 110.5,-171 110.5,-171 160.5,-171 160.5,-171 166.5,-171 172.5,-177 172.5,-183 172.5,-183 172.5,-195 172.5,-195 172.5,-201 166.5,-207 160.5,-207"/>
+<text text-anchor="middle" x="135.5" y="-185.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">离场摘除</text>
+</g>
+<!-- B&#45;&gt;D -->
+<g id="edge3" class="edge">
+<title>B&#45;&gt;D</title>
+<path fill="none" stroke="#5b7795" d="M93.25,-233.68C99.78,-226.93 107.35,-219.11 114.26,-211.96"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="115.99,-213.5 118.91,-207.15 112.66,-210.29 115.99,-213.5"/>
+</g>
+<!-- E -->
+<g id="node5" class="node">
+<title>E</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M125,-36C125,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 125,0 125,0 131,0 137,-6 137,-12 137,-12 137,-24 137,-24 137,-30 131,-36 125,-36"/>
+<text text-anchor="middle" x="68.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">接回实例或准备画面</text>
+</g>
+<!-- C&#45;&gt;E -->
+<g id="edge4" class="edge">
+<title>C&#45;&gt;E</title>
+<path fill="none" stroke="#5b7795" d="M56.51,-121.81C58.92,-101.13 62.98,-66.31 65.7,-43"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="68.03,-42.98 66.5,-36.16 63.44,-42.45 68.03,-42.98"/>
+</g>
+<!-- F -->
+<g id="node6" class="node">
+<title>F</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M179.5,-109C179.5,-109 91.5,-109 91.5,-109 85.5,-109 79.5,-103 79.5,-97 79.5,-97 79.5,-85 79.5,-85 79.5,-79 85.5,-73 91.5,-73 91.5,-73 179.5,-73 179.5,-73 185.5,-73 191.5,-79 191.5,-85 191.5,-85 191.5,-97 191.5,-97 191.5,-103 185.5,-109 179.5,-109"/>
+<text text-anchor="middle" x="135.5" y="-87.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">符合：短暂停泊</text>
+</g>
+<!-- D&#45;&gt;F -->
+<g id="edge5" class="edge">
+<title>D&#45;&gt;F</title>
+<path fill="none" stroke="#5b7795" d="M135.5,-170.84C135.5,-155.55 135.5,-133.02 135.5,-115.96"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="137.81,-115.61 135.5,-109.01 133.19,-115.61 137.81,-115.61"/>
+</g>
+<!-- G -->
+<g id="node7" class="node">
+<title>G</title>
+<path fill="#eff6fc" stroke="#8ea7c3" d="M209,-36C209,-36 172,-36 172,-36 166,-36 160,-30 160,-24 160,-24 160,-12 160,-12 160,-6 166,0 172,0 172,0 209,0 209,0 215,0 221,-6 221,-12 221,-12 221,-24 221,-24 221,-30 215,-36 209,-36"/>
+<text text-anchor="middle" x="190.5" y="-14.6" font-family="Noto Sans CJK SC" font-size="13.00" fill="#183048">待回收</text>
+</g>
+<!-- D&#45;&gt;G -->
+<g id="edge6" class="edge">
+<title>D&#45;&gt;G</title>
+<path fill="none" stroke="#5b7795" d="M155.71,-170.89C171.29,-156.28 191.63,-133.74 200.5,-109 208.25,-87.38 203.9,-61.14 198.74,-42.58"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="200.91,-41.78 196.82,-36.11 196.48,-43.1 200.91,-41.78"/>
+</g>
+<!-- F&#45;&gt;E -->
+<g id="edge7" class="edge">
+<title>F&#45;&gt;E</title>
+<path fill="none" stroke="#5b7795" d="M101.49,-72.98C96.02,-69.22 90.76,-64.88 86.5,-60 82.15,-55.01 78.7,-48.8 76.03,-42.74"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="78.04,-41.55 73.44,-36.28 73.75,-43.26 78.04,-41.55"/>
+<text text-anchor="middle" x="121" y="-52" font-family="Noto Sans CJK SC" font-size="10.00">同单位合规重入</text>
+</g>
+<!-- F&#45;&gt;G -->
+<g id="edge8" class="edge">
+<title>F&#45;&gt;G</title>
+<path fill="none" stroke="#5b7795" d="M148.81,-72.81C156.11,-63.39 165.24,-51.61 173.1,-41.47"/>
+<polygon fill="#5b7795" stroke="#5b7795" points="175.09,-42.66 177.31,-36.03 171.44,-39.83 175.09,-42.66"/>
+<text text-anchor="middle" x="180.5" y="-52" font-family="Noto Sans CJK SC" font-size="10.00">未取回</text>
+</g>
+</g>
+</svg>
