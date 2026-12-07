@@ -1,7 +1,7 @@
 ---
 title: 游戏开发中的状态机模式：从入门到精通的完整指南
 published: 2026-03-13
-description: "通过实际示例一步步详解状态机模式的设计与实现，包含多种实现方式和最佳实践。"
+description: "用 Unity/C# 示例比较枚举、状态对象和委托三种实现，说明层次状态、异步回调与转换测试。"
 image: "/images/ai-industry-2025-header.png"
 tags: ["游戏开发", "设计模式", "状态机", "Unity", "C#", "FSM", "编程架构"]
 category: 游戏编程
@@ -12,11 +12,17 @@ draft: false
 
 ## 引言
 
-在游戏开发中，我们经常需要处理具有多种行为状态的对象：一个角色可以站立、行走、奔跑、跳跃、攻击；一个敌人可以巡逻、追击、攻击、逃跑；一个 UI 菜单可以处于打开、关闭、过渡动画等状态。
+角色移动、敌人 AI 和 UI 转场都可以用状态机来明确三件事：当前允许什么输入，什么时候能切换，以及离开状态时要清理什么。
 
-如何优雅地管理这些状态及其转换？**状态机模式（State Pattern）** 就是答案。
+| 场景 | 起步方案 | 什么时候换 |
+|---|---|---|
+| 少数互斥状态，例如面板开关 | 枚举 + switch | 进入和退出逻辑开始散落到多个回调时 |
+| 每个行为都有独立职责，例如巡逻、追击、攻击 | 状态对象 | 一组状态重复处理同一类事件时，再考虑层次状态机 |
+| 要组合多个小行为或替换测试逻辑 | 委托 | 回调和依赖变得难追踪时，拆成命名的状态对象 |
 
-本文将从事无巨细的角度，通过实际示例一步步讲解状态机模式的设计与实现，从最简单的枚举实现到高级的面向对象设计，帮助你彻底掌握这一核心设计模式。
+**阅读路线**：先在第一部分弄清状态、事件和转移条件，再从第二部分选一种写法。想看完整敌人 AI，直接到第四部分；处理动画、网络响应或存档时，先看第五部分。
+
+**落地检验**：写下允许的转换，并测试进入、退出各触发几次。尤其要复测连续点击、旧动画回调晚到、同帧多个事件，以及对象池复用。旧状态退出时要区分 UI 清理和业务回调，不能靠屏蔽整个回调来掩盖竞态。第五部分的示例是起点，接入项目前要根据回调的实际副作用补测试。
 
 ---
 
@@ -343,7 +349,7 @@ public class FSM
     }
     
     // 设置当前状态
-    public void SetCurrentState(State state)
+    public virtual void SetCurrentState(State state)
     {
         // 先调用上一个状态的 Exit
         if (currentState != null)
@@ -1413,52 +1419,47 @@ public class EnemyFleeState : State
 
 ### 5.1 状态转换时的竞态条件
 
-**问题**：在同一帧内多次触发状态转换。
+同帧有两个输入时，先定优先级。下面以「跳跃优先」为例，输入层每帧只提交一个请求。角色仍需结合当前状态和业务条件判断能否转移。
 
 ```csharp
-// 问题代码
-void Update()
-{
-    if (Input.GetKeyDown(KeyCode.Space))
-    {
-        fsm.ChangeState("Jump");  // 第一次转换
-    }
-    if (Input.GetKeyDown(KeyCode.J))
-    {
-        fsm.ChangeState("Attack"); // 第二次转换（不应该发生）
-    }
-}
+if (Input.GetKeyDown(KeyCode.Space))
+    fsm.SetCurrentState(fsm.GetState(PlayerStateID.Jumping));
+else if (Input.GetKeyDown(KeyCode.J))
+    fsm.SetCurrentState(fsm.GetState(PlayerStateID.Attacking));
 ```
 
-**解决方案**：使用延迟状态变更或状态变更队列。
+另一个问题是**重入**：若 Enter、Exit 或订阅者再次请求转移，直接递归调用会在上一轮清理结束前开始下一轮。需要跨帧仲裁时，可以规定上一轮提交完成后，由宿主在下一次 Update 统一检查请求，下面以「只保留最后一个请求」为例。
 
 ```csharp
-public class SafeFSM : FSM
+public class DeferredFSM : FSM
 {
     private State pendingState;
-    private bool isTransitioning = false;
-    
+    private bool hasPending;
+
     public override void SetCurrentState(State state)
     {
-        if (isTransitioning)
-        {
-            pendingState = state;
+        pendingState = state;
+        hasPending = true;
+    }
+
+    // 从宿主的 Update 每帧调用一次，放在普通状态更新前。
+    public void ApplyPending()
+    {
+        if (!hasPending)
             return;
-        }
-        
-        isTransitioning = true;
-        base.SetCurrentState(state);
-        isTransitioning = false;
-        
-        if (pendingState != null)
-        {
-            var temp = pendingState;
-            pendingState = null;
-            SetCurrentState(temp);
-        }
+
+        State next = pendingState;
+        pendingState = null;
+        hasPending = false;
+
+        // 转移期间的新请求留到下一帧。
+        if (!object.ReferenceEquals(currentState, next))
+            base.SetCurrentState(next);
     }
 }
 ```
+
+延迟提交意味着调用方不能在同一行后就依赖新状态已生效。异步回调还需要确认所属状态实例或本次进入的版本仍有效；只延迟转移不会让旧回调自动失效。使用动画或网络回调时，保留必要业务清理并覆盖复用与中断用例。
 
 ### 5.2 状态数据的持久化
 

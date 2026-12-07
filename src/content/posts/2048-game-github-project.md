@@ -1,7 +1,7 @@
 ---
 title: 经典游戏 2048 的网页实现 - GitHub 开源项目推荐
 published: 2026-03-11
-description: "推荐一个优秀的 2048 游戏开源项目，使用原生 JavaScript、HTML 和 CSS 实现，无需 Canvas，适合学习游戏开发基础。"
+description: "从键盘输入、棋盘合并和 DOM 渲染拆解 Ania Kubow 的 2048 示例，并给出按标准规则重构的测试用例。"
 image: "/images/2048-game-header.png"
 tags: ["游戏开发", "JavaScript", "开源项目", "2048", "GitHub", "HTML5"]
 category: 技术分享
@@ -10,153 +10,56 @@ draft: false
 
 # 经典游戏 2048 的网页实现
 
-> 发布时间：2026年3月11日
-
-## 引言
-
-2048 是一款简单却令人上瘾的数字益智游戏，由 Gabriele Cirulli 于 2014 年创建。这款游戏迅速风靡全球，成为许多人消磨时间的首选。今天，我要向大家推荐一个优秀的开源实现 —— **kubowania/2048**，它使用纯原生技术栈构建，非常适合前端开发者学习游戏开发的基础知识。
+> 发布于 2026 年 3 月 11 日。本文以本站的嵌入版为例拆解实现，并区分了演示版和原版规则。
 
 ## 🎮 在线试玩
 
-下面就是 2048 游戏的在线版本，直接在浏览器中即可游玩！使用 **方向键**（↑↓←→）或 **触摸滑动** 来移动方块。
+**操作：点击游戏区域，再按键盘方向键（↑↓←→）移动。本站嵌入版没有触摸滑动。** 如果嵌入区没有收到按键，可以[单独打开游戏](/games/2048/index.html)。
 
-<iframe src="/games/2048/index.html" width="100%" height="600" frameborder="0" style="border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);"></iframe>
-
-> 💡 **游戏目标**：合并相同数字的方块，最终得到 **2048**！
+<iframe title="2048 网页试玩（键盘方向键）" src="/games/2048/index.html" width="100%" height="600" frameborder="0" style="border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);"></iframe>
 
 ## 项目概览
 
-**项目地址：** https://github.com/kubowania/2048
+[Ania Kubow 的教学实现](https://github.com/kubowania/2048)只用 HTML、CSS 和原生 JavaScript。棋盘就是 16 个 DOM 元素，不需要 Canvas，也不需要搭建框架。本站嵌入版基于这份教学实现，本文提到的输入和规则以本站代码为准。
 
-**作者：** Ania Kubow
-
-**技术栈：**
-- 原生 JavaScript（Vanilla JS）
-- HTML5
-- CSS3
-- 无需 Canvas，纯 DOM 操作
+如果想对照最初的游戏，可以看 [Gabriele Cirulli 的 2048 原版](https://github.com/gabrielecirulli/2048)。原版与教学版是两个项目。
 
 ## 游戏玩法
 
-2048 的游戏规则简单易懂：
+标准规则是：在 4×4 棋盘上把数字推向同一方向，相邻的相同数字可以合并，每块在同一回合至多参与一次合并。棋盘有变化时才补一个新方块；没有空格且四个方向都无法合并时才判负。
 
-1. **游戏区域**：4×4 的方格棋盘
-2. **操作方式**：使用键盘方向键（↑↓←→）或滑动（移动端）
-3. **核心机制**：
-   - 每次移动，所有方块会向指定方向滑动
-   - 相同数字的方块碰撞时会合并（如 2+2=4）
-   - 每次移动后，空白处会随机生成一个 2 或 4
-   - 目标是合成 2048 这个数字！
+本站演示版适合快速理解流程，但简化了几条规则：新方块固定是 2，每次方向键处理后都会尝试生成方块，判负只检查空位。横向合并也没有逐行限制索引。把它当作练手起点即可，写自己的版本时这些差异很适合变成测试。
 
 ## 技术亮点
 
-这个项目虽然代码量不大，但涵盖了许多实用的前端技术：
-
-### 1. DOM 操作
-```javascript
-// 使用 querySelector 和 getElementById 选择元素
-document.querySelector('.grid');
-document.getElementById('score');
-
-// 动态创建和添加元素
-createElement('div');
-appendChild(newTile);
-```
-
-### 2. 数组操作
-```javascript
-// 使用 filter、concat、fill 等数组方法处理游戏逻辑
-let filteredRow = row.filter(num => num);
-let missing = 4 - filteredRow.length;
-let zeros = Array(missing).fill(0);
-let newRow = filteredRow.concat(zeros);
-```
-
-### 3. 事件监听
-```javascript
-// 键盘事件控制游戏
-document.addEventListener('keydown', control);
-
-// 使用 keyCode 判断方向
-if (e.keyCode === 37) { // 左箭头
-    keyLeft();
-}
-```
-
-### 4. 随机数生成
-```javascript
-// 随机在空白位置生成新方块
-Math.floor(Math.random() * squares.length);
-```
+1. **从输入找到入口。** 在 `app.js` 中从 `control(e)` 开始读。它用 `e.key` 识别方向键，调用对应的移动函数。
+2. **把一回合拆成小步骤。** 以向左为例，先把每行的非零值压到左侧，再尝试合并，最后压一次以填上空隙。列方向同理。建议先用纸笔推一行，再对照 `moveLeft` 和 `combineRow`。
+3. **分清状态和表现。** 演示把格子的数字放在 DOM 中，并用 `data-value` 和 CSS 表现颜色。重构时可以让一个 16 元素的数组负责存档和判定，DOM 只负责显示；这样无需打开页面就能测试合并。
 
 ## 项目结构
 
-```
-2048/
-├── index.html      # 游戏页面结构
-├── style.css       # 游戏样式
-├── app.js          # 游戏逻辑
-└── README.md       # 项目说明
-```
-
-## 为什么推荐这个项目？
-
-### 1. 代码简洁清晰
-- 没有使用复杂的框架，纯原生 JavaScript
-- 代码结构清晰，易于理解
-- 注释详细，适合初学者学习
-
-### 2. 完整的学习资源
-- 作者提供了详细的视频教程（YouTube）
-- 涵盖了从基础到完成的完整开发流程
-- 适合作为前端入门的练手项目
-
-### 3. 开源友好
-- MIT 许可证，可自由使用和修改
-- 社区活跃，有许多衍生版本
+| 本站文件 | 负责什么 |
+|---|---|
+| `public/games/2048/index.html` | 页面结构和键盘焦点 |
+| `public/games/2048/style.css` | 网格、配色和视觉反馈 |
+| `public/games/2048/app.js` | 输入分发、移动、合并、出块和结束判定 |
 
 ## 如何运行
 
-### 方法一：直接下载
-```bash
-git clone https://github.com/kubowania/2048.git
-cd 2048
-# 用浏览器打开 index.html 即可
-```
-
-### 方法二：在线试玩
-许多开发者基于这个项目部署了在线版本，可以直接在浏览器中体验。
+下载 [Ania Kubow 的源码](https://github.com/kubowania/2048)后直接在浏览器打开其中的 `index.html` 即可。上面的试玩链接对应的是本站版本，两者的样式和输入事件不必相同。
 
 ## 扩展思路
 
-如果你想在这个项目基础上进行改进，可以考虑：
+先把“处理一行”写成纯函数，再从四个方向调用同一套逻辑。可以用这几个用例防止常见错误：
 
-1. **添加动画效果**：使用 CSS transition 让方块移动更流畅
-2. **移动端适配**：添加触摸事件支持
-3. **本地存储**：使用 localStorage 保存最高分
-4. **撤销功能**：实现上一步撤销操作
-5. **主题切换**：添加暗黑模式或多种配色方案
-6. **多人对战**：使用 WebSocket 实现实时对战
+| 测试场景 | 标准规则下的预期 |
+|---|---|
+| `[2, 2, 2, 0]` 向左 | `[4, 2, 0, 0]`，不是 `[2, 4, 0, 0]` |
+| `[2, 2, 4, 0]` 向左 | `[4, 4, 0, 0]`，新合成的 4 不继续合并 |
+| 上一行末尾与下一行开头都是 2 | 不能跨行合并 |
+| 输入后棋盘不变 | 不生成新方块 |
+| 棋盘已满，仍有相邻同值方块 | 可以继续，不判负 |
 
-## 类似项目推荐
+规则跑通后，再加最高分、撤销和触摸滑动。键盘和手势尽量走同一个移动入口，不必各写一套规则。
 
-除了 kubowania/2048，GitHub 上还有许多优秀的 2048 实现：
-
-| 项目 | 特点 |
-|------|------|
-| [gabrielecirulli/2048](https://github.com/gabrielecirulli/2048) | 原版游戏，使用 Canvas |
-| [dcrespo3d/2048-html5](https://github.com/dcrespo3d/2048-html5) | HTML5 实现，支持移动端 |
-| [cinar/Game2048](https://github.com/cinar/Game2048) | 支持键盘和触摸滑动 |
-
-## 结语
-
-2048 虽然是一个简单的游戏，但它涵盖了游戏开发的许多核心概念：游戏循环、状态管理、用户输入处理、碰撞检测等。通过学习这个开源项目，你不仅可以掌握前端基础知识，还能理解游戏开发的基本思路。
-
-无论你是想学习 JavaScript 的新手，还是寻找练手项目的前端开发者，这个项目都值得一试。快去 GitHub 上 Star 这个项目，开始你的游戏开发之旅吧！
-
----
-
-**参考资料：**
-- [kubowania/2048 - GitHub](https://github.com/kubowania/2048)
-- [2048 游戏 Wikipedia](https://en.wikipedia.org/wiki/2048_(video_game))
-- [Ania Kubow YouTube 教程](https://youtube.com/aniakubow)
+**参考资料：** [Ania Kubow 项目、MIT 许可与教程链接](https://github.com/kubowania/2048) · [2048 原版源码](https://github.com/gabrielecirulli/2048)

@@ -1,16 +1,24 @@
 ---
-title: AI Agent 核心概念原理详解：MCP、Skill 与 Agent 架构
+title: AI Agent 原理：Tool Calling、MCP 与 Skill
 published: 2026-03-20
-description: "深度解析 MCP、Skill、Agent 等 AI Agent 生态核心概念的原理与逻辑，理解 Agent 区别于 LLM 的技术本质"
+description: "用一个工具调用闭环理解 LLM、ReAct、MCP、Skill 与多智能体的分工，适合第一次梳理 Agent 系统的读者。"
 image: ""
 tags: ["人工智能", "Agent", "MCP", "Skill", "技术原理"]
 category: 技术教程
 draft: false
 ---
 
-# AI Agent 核心概念原理详解
+<span id="ai-agent-核心概念原理详解"></span>
 
-> 深度解析 MCP、Skill、Agent 等核心概念的原理与逻辑，理解 Agent 区别于 LLM 的技术本质
+# AI Agent 原理：Tool Calling、MCP 与 Skill
+
+> 用一个工具调用闭环理解 LLM、ReAct、MCP、Skill 与多智能体的分工，适合第一次梳理 Agent 系统的读者。
+
+**怎么读：**先读 Tool Calling 和 ReAct，弄清楚模型提出动作、应用执行动作、模型接收结果的闭环；再读 MCP 和 Skill，区分连接协议与可复用工作流程。最后读多智能体与架构章节，判断单个 Agent 是否已经足够。
+
+**系列文章：**[AI 生态系统导读：从大模型到 Agent 工程实践](/posts/ai-ecosystem-focused/) · [AI 生态系统技术手册：模型原理、Agent 架构与部署](/posts/ai-ecosystem-complete-guide-2026/)
+
+本文保留 2026 年 3 月的技术示例。模型能力、SDK 参数与部署命令可能随版本变化，实际接入请核对所用版本的官方文档。
 
 ---
 
@@ -37,9 +45,9 @@ $$P(w_t | w_1, w_2, ..., w_{t-1})$$
 
 这种架构决定了 LLM 存在三个根本局限：
 
-1. **知识静态性**：训练数据有截止时间，无法获取实时信息
-2. **计算局限性**：不能执行数学运算、代码运行等确定性操作
-3. **环境隔离性**：无法感知或操作外部环境（文件、数据库、API）
+1. **知识时效性**：仅凭训练所得知识，模型无法主动核实实时信息
+2. **计算局限性**：模型可以生成计算步骤或代码；要得到可验证的执行结果，需要运行环境或计算工具
+3. **环境隔离性**：未经应用授权和接入，模型不能直接读取文件、数据库，也不能向外部 API 发请求
 
 ### Agent 的范式突破
 
@@ -535,7 +543,7 @@ Multi-Agent（协作系统）
 ### 技术演进趋势
 
 1. **从封闭到开放**：MCP 等标准推动生态互联互通
-2. **从单一到协作**：Multi-Agent 成为复杂任务的标配
+2. **从单一到协作**：任务能独立拆分且协调成本可控时，可考虑多 Agent
 3. **从通用到专业**：Skill 让领域知识可复用
 4. **从工具到伙伴**：Agent 从工具进化为智能伙伴
 
@@ -544,7 +552,7 @@ Multi-Agent（协作系统）
 1. **Agent 的本质**：LLM 的能力扩展器，通过工具调用突破文本生成的局限
 2. **MCP 的价值**：标准化协议降低生态碎片化，促进工具共享
 3. **Skill 的意义**：领域知识的封装和复用，降低 Agent 开发门槛
-4. **Multi-Agent 的未来**：复杂任务的必然选择，群体智能的工程实现
+4. **Multi-Agent 的取舍**：用单 Agent 作为基线，对照任务成功率、延迟与协调成本，再决定是否分工
 
 ---
 

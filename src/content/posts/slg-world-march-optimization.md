@@ -1,7 +1,7 @@
 ---
 title: 大世界行军优化：从寻路算法到服务器架构的全面实践
 published: 2026-07-12
-description: "深入解析无尽冬日、Dark Survival、重返帝国等 SLG 游戏在大世界行军系统上的核心技术优化，涵盖寻路算法、视野管理、网络同步与服务器架构。"
+description: "从寻路、行军增量同步、AOI 到服务器分片，说明大地图部队移动的成本与取舍。"
 image: "/images/ai-industry-2025-header.png"
 tags: ["游戏开发", "SLG", "寻路算法", "服务器架构", "性能优化", "行军系统", "视野管理", "网络同步"]
 category: 游戏开发
@@ -12,9 +12,16 @@ draft: false
 
 ## 引言
 
-如果你玩过《无尽冬日》（Whiteout Survival）、《Dark Survival》或《重返帝国》这类 SLG 手游，你一定对"行军"这个操作不陌生——点击地图上的某个目标，你的部队就会沿着一条路线自动走过去。看起来简单，但当这个操作发生在**250 万个六边形格子**的大地图上，同时有**上万个玩家在线**、**千人同屏团战**时，背后的技术挑战就完全不同了。
+把大世界行军拆成四段：找路线、推进权威状态、只把变化发给相关玩家、在客户端平滑表现。地图面积不能单独决定成本。大地图上的稀疏行军，和几百支部队围在同一处开战，造成的寻路尖峰、广播量和客户端压力不同。
 
-本文将深入探讨大世界行军系统在**寻路、网络同步、视野管理、服务器架构**四个维度的核心优化，结合《重返帝国》等实际项目的公开技术分享，以及笔者在相关项目中的实践经验。
+| 先看到的症状 | 先测什么 | 对应章节 |
+|---|---|---|
+| 点击目标后迟迟不出发 | 请求排队时间、搜索节点数、长短路径耗时 | 第二部分：寻路 |
+| 拥挤区域掉线或移动频繁回弹 | 每次更新的订阅者数、重复推送、包量和校正频率 | 第三、四部分：同步与视野 |
+| 跨区时漏队伍、重影或收到重复消息 | 区域交接、进入与退出订阅的顺序、事件 ID | 第五部分：服务器架构 |
+| 网络正常但团战掉帧 | 同屏实体数、实例化、动画与渲染 CPU/GPU 时间 | 第六部分：客户端表现 |
+
+后文的地图与并发规模用于解释量级，代码是设计示意。项目内部实现不能从外部表现反推；没有对应公开资料的案例只作分析，不作为已证实的厂商架构。
 
 ---
 
@@ -784,37 +791,70 @@ type BlockManager struct {
     Block2Events   map[BlockCoord][]*MarchEvent   // Block → 该 Block 上的行军事件
 }
 
-// 行军创建时：挂载到途经的所有 Block
+// 示例假定索引在同一逻辑线程维护；并发写入时由调用方同步。
 func (bm *BlockManager) RegisterMarch(march *MarchEvent) {
+    if bm.Block2Events == nil {
+        bm.Block2Events = make(map[BlockCoord][]*MarchEvent)
+    }
+    seen := make(map[BlockCoord]bool)
     for _, coord := range march.Path {
         block := bm.coordToBlock(coord)
+        if seen[block] {
+            continue
+        }
+        seen[block] = true
         bm.Block2Events[block] = append(bm.Block2Events[block], march)
     }
 }
 
-// 玩家视口变化时：通知相关 Block
 func (bm *BlockManager) OnPlayerViewChange(playerID int64, newBlocks []BlockCoord) {
+    if bm.Player2Blocks == nil {
+        bm.Player2Blocks = make(map[int64]map[BlockCoord]bool)
+    }
+    if bm.Block2Players == nil {
+        bm.Block2Players = make(map[BlockCoord]map[int64]bool)
+    }
+
     oldBlocks := bm.Player2Blocks[playerID]
-
-    // 进入新 Block
+    nextBlocks := make(map[BlockCoord]bool, len(newBlocks))
     for _, block := range newBlocks {
-        if !oldBlocks[block] {
-            bm.Block2Players[block][playerID] = true
-            // 推送该 Block 的现有行军事件
-            bm.pushEvents(playerID, bm.Block2Events[block])
-        }
+        nextBlocks[block] = true
     }
 
-    // 离开旧 Block
     for block := range oldBlocks {
-        if !contains(newBlocks, block) {
+        if !nextBlocks[block] {
             delete(bm.Block2Players[block], playerID)
+            if len(bm.Block2Players[block]) == 0 {
+                delete(bm.Block2Players, block)
+            }
         }
     }
 
-    bm.Player2Blocks[playerID] = newBlocks
+    seen := make(map[*MarchEvent]bool)
+    var enteredEvents []*MarchEvent
+    for block := range nextBlocks {
+        if oldBlocks[block] {
+            continue
+        }
+        if bm.Block2Players[block] == nil {
+            bm.Block2Players[block] = make(map[int64]bool)
+        }
+        bm.Block2Players[block][playerID] = true
+        for _, march := range bm.Block2Events[block] {
+            if !seen[march] {
+                seen[march] = true
+                enteredEvents = append(enteredEvents, march)
+            }
+        }
+    }
+    bm.Player2Blocks[playerID] = nextBlocks
+    if len(enteredEvents) > 0 {
+        bm.pushEvents(playerID, enteredEvents)
+    }
 }
 ```
+
+示例按共享事件指针合并**本次**进入多个 Block 的推送；生产环境用稳定的行军 ID 做幂等更新，并补齐结束销毁、改道时移除旧索引及可见性处理。至少覆盖首次订阅、重复 Block、从 A+B 切到 B+C，以及一条行军在同一 Block 含多个路径点四种用例。
 
 **优势**：
 - 行军数据与静态地图数据分离，轻量化
