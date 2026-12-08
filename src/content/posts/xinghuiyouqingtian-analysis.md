@@ -3,7 +3,7 @@ title: 《星绘友晴天》现状与市场前景分析 - 网易的生活模拟�
 published: 2026-03-11
 updated: 2026-12-07
 description: "从 PC 先行版、派对玩法与造梦师编辑器看《星绘友晴天》的差异化，对比《星布谷地》的蓝图分享和赛季家具机制。"
-image: "/images/xinghuiyouqingtian-header.png"
+image: "/images/covers/xinghuiyouqingtian-analysis.webp"
 tags: ["游戏分析", "网易", "星绘友晴天", "生活模拟", "派对游戏", "市场前景", "游戏评测"]
 category: 行业分析
 draft: false

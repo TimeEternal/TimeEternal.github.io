@@ -2,7 +2,7 @@
 title: AI 生态系统技术手册：模型原理、Agent 架构与部署
 published: 2026-03-20
 description: "扩展参考手册，收录 Transformer 推导、Agent 架构、开源模型推理、部署运维、评估测试和示例代码。"
-image: ""
+image: "/images/covers/ai-ecosystem-complete-guide-2026.webp"
 tags: ["人工智能", "大模型", "Agent", "MCP", "Claude", "OpenClaw", "技术教程", "LLM原理"]
 category: 技术教程
 draft: false

@@ -2,7 +2,7 @@
 title: AI Agent 原理：Tool Calling、MCP 与 Skill
 published: 2026-03-20
 description: "用一个工具调用闭环理解 LLM、ReAct、MCP、Skill 与多智能体的分工，适合第一次梳理 Agent 系统的读者。"
-image: ""
+image: "/images/covers/ai-ecosystem-principles.webp"
 tags: ["人工智能", "Agent", "MCP", "Skill", "技术原理"]
 category: 技术教程
 draft: false
