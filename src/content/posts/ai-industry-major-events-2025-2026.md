@@ -2,7 +2,7 @@
 title: 2025 至 2026 年初 AI 行业回顾：从模型发布到产品落地
 published: 2026-03-11
 description: "以 2026 年 3 月为观察截点，整理大模型、编程、搜索、视频、机器人及算力等十个方向，区分产品发布、实验结果和实际采用。"
-image: "/images/covers/ai-industry-major-events-2025-2026.webp"
+image: ""
 tags: ["人工智能", "AI", "科技趋势", "大模型", "开源AI", "机器人", "量子计算"]
 category: 技术洞察
 draft: false

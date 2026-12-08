@@ -2,7 +2,7 @@
 title: 经典游戏 2048 的网页实现 - GitHub 开源项目推荐
 published: 2026-03-11
 description: "从键盘输入、棋盘合并和 DOM 渲染拆解 Ania Kubow 的 2048 示例，并给出按标准规则重构的测试用例。"
-image: "/images/covers/2048-game-github-project.webp"
+image: ""
 tags: ["游戏开发", "JavaScript", "开源项目", "2048", "GitHub", "HTML5"]
 category: 技术分享
 draft: false

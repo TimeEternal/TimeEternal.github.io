@@ -2,7 +2,7 @@
 title: 大世界行军优化：从寻路算法到服务器架构的全面实践
 published: 2026-07-12
 description: "从寻路、行军增量同步、AOI 到服务器分片，说明大地图部队移动的成本与取舍。"
-image: "/images/covers/slg-world-march-optimization.webp"
+image: ""
 tags: ["游戏开发", "SLG", "寻路算法", "服务器架构", "性能优化", "行军系统", "视野管理", "网络同步"]
 category: 游戏开发
 draft: false

@@ -2,7 +2,7 @@
 title: 游戏开发中的状态机模式：从入门到精通的完整指南
 published: 2026-03-13
 description: "用 Unity/C# 示例比较枚举、状态对象和委托三种实现，说明层次状态、异步回调与转换测试。"
-image: "/images/covers/game-development-state-machine-pattern.webp"
+image: ""
 tags: ["游戏开发", "设计模式", "状态机", "Unity", "C#", "FSM", "编程架构"]
 category: 游戏编程
 draft: false
