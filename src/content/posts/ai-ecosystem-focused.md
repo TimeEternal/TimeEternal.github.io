@@ -2,7 +2,7 @@
 title: AI 生态系统导读：从大模型到 Agent 工程实践
 published: 2026-03-20
 description: "按模型基础、工具调用、Agent 架构和部署串起完整技术栈，适合准备实现第一个原型的开发者。"
-image: "/images/covers/ai-ecosystem-focused.webp"
+image: ""
 tags: ["人工智能", "大模型", "Agent", "MCP", "Claude", "OpenClaw", "技术教程"]
 category: 技术教程
 draft: false

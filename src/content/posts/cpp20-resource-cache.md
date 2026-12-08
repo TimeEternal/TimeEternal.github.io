@@ -5,7 +5,7 @@ description: "从 A 的 4 字节入手读懂左值与右值、智能指针、预
 tags: [C++, C++20, 资源管理, 缓存, 并发]
 category: "技术教程"
 draft: false
-image: "/images/covers/cpp20-resource-cache.webp"
+image: ""
 ---
 
 A 已经占满缓存，玩家还在用它。此时 B 也要 4 字节，能不能把 A 从缓存删掉，把位置让给 B？

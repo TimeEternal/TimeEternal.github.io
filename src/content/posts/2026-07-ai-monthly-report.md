@@ -2,7 +2,7 @@
 title: 2026 年 7 月 AI 大模型月报：从模型分档到智能体工作流
 published: 2026-07-22
 description: "回顾 2026 年 6 月 22 日至 7 月 22 日的模型发布，整理智能体、模型分档与可编辑生成的变化，并给出任务级评测方法。"
-image: "/images/covers/2026-07-ai-monthly-report.webp"
+image: ""
 tags: ["人工智能", "大模型", "LLM", "Agent", "月报", "GPT", "Claude", "Gemini", "Grok"]
 category: 技术洞察
 draft: false

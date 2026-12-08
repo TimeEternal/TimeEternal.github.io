@@ -5,7 +5,7 @@ description: "从最直接的单位管理实现出发，分析包内依赖、主
 tags: ["Unity", "SLG", "AOI", "性能优化", "对象池"]
 category: 游戏开发
 draft: false
-image: "/images/covers/slg-world-unit-lifecycle.webp"
+image: ""
 ---
 
 # SLG 大世界的单位生命周期：从 AOI 更新到短时复用

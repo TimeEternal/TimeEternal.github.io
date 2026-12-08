@@ -2,7 +2,7 @@
 title: "网易雷火观察：游戏研发、AI 工具与工程机械"
 published: 2026-03-11
 description: "以 2025 年公开资料为主，区分网易集团财报、雷火研发案例与网易伏羲的工程机械探索。"
-image: "/images/covers/netease-leihuo-development-2025.webp"
+image: ""
 tags: ["网易", "雷火", "游戏", "AI", "具身智能", "新质生产力", "科技趋势"]
 category: 行业分析
 draft: false
