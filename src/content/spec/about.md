@@ -4,6 +4,8 @@
 
 - [GitHub](https://github.com/TimeEternal)
 - [Steam](https://steamcommunity.com/profiles/76561198239949192/)
+- [Telegram](https://t.me/lavender_time)
+- [X](https://x.com/YanweiWangxy)
 
 :::github{repo="TimeEternal/TimeEternal.github.io"}
 

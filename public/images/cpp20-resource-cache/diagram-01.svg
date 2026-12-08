@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 232" font-family="system-ui, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="t0 d0"><title id="t0">最简版的两条路</title><desc id="d0">请求 A：给出名字和大小
+           ↓
+        按名字查表
+       ↙          ↘
+ 已命中            未命中
+ 取已有资源        分配 → 加载 → 存入表
+       ↘          ↙
+         返回给调用方</desc><defs><marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#506785"/></marker></defs><path d="M340 65.5 L340 76.5" stroke="#506785" stroke-width="2.7" fill="none" marker-end="url(#a0)"/><path d="M340 131.5 L175 155.5" stroke="#506785" stroke-width="2.7" fill="none" marker-end="url(#a0)"/><path d="M340 131.5 L505 155.5" stroke="#506785" stroke-width="2.7" fill="none" marker-end="url(#a0)"/><rect x="199.5" y="14.5" width="281" height="49" rx="12" fill="#eef4ff" stroke="#c4d1df"/><text x="340" y="45" text-anchor="middle" font-weight="650" font-size="18" fill="#173357">请求 A：名字、大小、加载器</text><rect x="199.5" y="80.5" width="281" height="49" rx="12" fill="#eef4ff" stroke="#c4d1df"/><text x="340" y="111" text-anchor="middle" font-weight="650" font-size="18" fill="#173357">按名字查表</text><rect x="34.5" y="159.5" width="281" height="49" rx="12" fill="#e7f8f2" stroke="#c4d1df"/><text x="175" y="190" text-anchor="middle" font-weight="650" font-size="18" fill="#173357">命中：返回已有资源</text><rect x="364.5" y="159.5" width="281" height="49" rx="12" fill="#fff3dd" stroke="#c4d1df"/><text x="505" y="190" text-anchor="middle" font-weight="650" font-size="18" fill="#173357">未命中：加载、存入、返回</text></svg>
