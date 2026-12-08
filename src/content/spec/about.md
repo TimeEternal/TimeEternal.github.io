@@ -1,7 +1,13 @@
-# About
-This is the demo site for [Fuwari](https://github.com/saicaca/fuwari).
+# 关于时光静逸
 
-::github{repo="saicaca/fuwari"}
+这里记录游戏开发、性能优化和技术学习中的实践与复盘。
+
+- [GitHub](https://github.com/TimeEternal)
+- [Steam](https://steamcommunity.com/profiles/76561198239949192/)
+
+:::github{repo="TimeEternal/TimeEternal.github.io"}
+
+本站使用 [Fuwari](https://github.com/saicaca/fuwari) 主题。
 
 > ### Sources of images used in this site
 > - [Unsplash](https://unsplash.com/)
