@@ -2,7 +2,7 @@
 title: 深入理解 BatchRendererGroup：从渲染批处理的前世今生说起
 published: 2026-03-13
 description: "从早期的 Draw Call 优化到 BatchRendererGroup，比较 GPU Instancing、SRP Batcher 与 BRG 的分工，附实例颜色验证和性能选型建议。"
-image: "/images/ai-industry-2025-header.png"
+image: "/images/covers/batch-renderer-group-deep-dive.webp"
 tags: ["Unity", "图形渲染", "GPU优化", "BatchRendererGroup", "SRP", "DOTS", "性能优化"]
 category: 图形编程
 draft: false

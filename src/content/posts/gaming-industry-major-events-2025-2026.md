@@ -2,7 +2,7 @@
 title: 2025-2026 年游戏行业观察：技术、内容与发行
 published: 2026-03-11
 description: "用 GDC 调查、TGA 获奖、厂商公告和财报梳理游戏行业变化，并区分已经发生的事件与仍待观察的趋势。"
-image: "/images/gaming-industry-2025-header.png"
+image: "/images/covers/gaming-industry-major-events-2025-2026.webp"
 tags: ["游戏", "游戏行业", "AI游戏", "云游戏", "VR", "电竞", "独立游戏"]
 category: 游戏洞察
 draft: false

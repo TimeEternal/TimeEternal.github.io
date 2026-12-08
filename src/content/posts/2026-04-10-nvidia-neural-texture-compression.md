@@ -2,7 +2,7 @@
 title: "NVIDIA Neural Texture Compression (NTC)：纹理压缩的原理与取舍"
 published: 2026-04-10
 description: "比较 NVIDIA NTC 的加载时、采样时和按反馈解压，说明包体、显存与 GPU 耗时该如何一起测量。"
-image: ""
+image: "/images/covers/2026-04-10-nvidia-neural-texture-compression.webp"
 tags: ["NVIDIA", "GPU", "纹理压缩", "AI", "游戏技术"]
 category: 技术分享
 draft: false
