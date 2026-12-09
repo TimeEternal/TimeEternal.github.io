@@ -1,556 +1,350 @@
 ---
 title: "写给 C 程序员的 C++20 资源缓存入门：从 4 字节看懂所有权"
 published: 2026-12-08
-description: "从 C 指针、智能指针和借用出发，读懂 C++20 资源缓存的真实代码，再逐步手算预算、淘汰与并发。附可运行源码。"
+description: "跟踪一块 4 字节的贴图数据，从 C 指针一路读到 C++20 的共享所有权、借用、预算归还与 LRU 淘汰。附图解、可运行练习与并发测试。"
 tags: [C++, C++20, 资源管理, 缓存, 并发]
 category: "技术教程"
 draft: false
 image: ""
 ---
 
-这篇文章要做一个**有固定字节预算的资源缓存**：同一个资源读过一次，下一次尽量直接复用；空间不足时，可以回收闲置资源；如果调用方还在用，就不能把那份内存当成已经腾出来的空间。
+假设你在写一个游戏。玩家打开背包，界面要画物品图标 A。关掉背包再打开，如果 A 的像素还在内存里，就可以省掉第二次加载。这就是这里说的**缓存**：按名字找到上次留下的数据。
 
-资源可以是图片、音频或地图数据。为了专心看清内存是怎么分配和释放的，练习把资源简化成「一个名字 + 一段字节」。加载器也不用读文件，只往字节缓冲区里填数字。等你读完，可以自己跟着源码回答三个问题：**谁负责让资源活着？谁只是借来看一眼？什么时候可以把这笔预算还给缓存？**
+为了能用纸笔算清楚，我们把贴图缩成一个像素。红、绿、蓝、透明度各占 1 字节，一张图一共 **4 字节**。缓存也只有 4 字节的载荷预算。这里只给像素数据记账，表项和指针本身另占内存。现在背包正显示 A，另一个界面来要图标 B。你会选哪种做法？
 
-阅读路线：**先写一个最小缓存 → 学会区分拥有和借用 → 看练习的调用和实际类型 → 跟进 `get()` 的实现 → 最后拿数字逐步验算。** 默认你会 C 的指针和数组，不要求提前学过 C++ 模板或多线程。
+- 把 A 释放，画 B？背包下一次画 A，就会读到已经释放的地址。
+- 留着 A，再加载 B？两张图合计 8 字节，超过预算。
+- 让这次 B 的请求失败？背包仍能画 A，等它用完，B 可以再试。
 
-## 1. 最小的缓存是什么样？
+练习选第三种。接下来我们要写清楚一件常常藏在「用完」两个字里的事：**缓存怎么知道，谁还需要这块内存？** 会读 C 指针和数组就可以开始。前半篇用一个线程手算，最后才让两个线程同时来取图。
 
-假设一个模块总是通过名字请求一段数据。没有缓存时，每次都要重新加载。有缓存之后，最小实现只有两条路：
+## 从 C 的两行赋值说起
 
-**图 1｜最小缓存的两条路**
+先假设程序已经为 A 分配了一块内存，分配成功。读下面这段 C 代码，先数一件事：有几个指针变量？它们背后有几块像素内存？
 
-~~~text
-收到资源名
-    │
-    ▼
-查名字 → 找到了 ──→ 返回已有数据
-    └── 没找到 ──→ 加载数据 ──→ 放进表 ──→ 返回
+~~~c
+unsigned char *slot = malloc(4);
+if (slot == NULL) return;          // 假设这段代码在 void 函数里
+slot[0] = 42;
+unsigned char *player = slot;      // 背包保存首地址
 ~~~
 
-找到叫**命中**，没找到叫**未命中**。加载完成的缓冲区留在表里，以后可以再用。这段流程只讲缓存的基本形状，还没加入容量限制和所有权管理。
+`slot[0] = 42` 写入一个字节。`player = slot` 只复制地址。此时有两个指针变量，背后只有一块内存。若接着调用 `free(slot)`，即使再把 `slot` 设成 `NULL`，也不能继续通过 `player[0]` 读取原来的像素。C 不会替你找到所有存过这个地址的变量并把它们一起清空。
 
-如果用 C 写，表里很可能放着 `malloc` 分配的指针。应用拿到地址，缓存也保存同一个地址。问题就出在这里：
+另一种方案是给玩家分配自己的 4 字节再 `memcpy`。这样各管各的，读写互不影响，代价是每多一份独立副本就要多一块内存。我们想让背包与缓存复用同一张图，而且两边可以在不同时间关掉。这需要给「保住这张图」和「读一下这张图」各定一条规则。
 
-| 决定 | 接下来会发生什么 |
-|---|---|
-| 只删表项，不 `free` | 以后按名字查不到它，但原缓冲区还在；如果没人负责释放，就会泄漏 |
-| 删表项后马上 `free` | 缓冲区确实释放了，但调用方如果还读它，就在访问已释放的内存 |
-| 什么都不删 | 能反复命中，但资源不断累积，缓存不再受固定预算约束 |
+## 一个人管内存，再把它交给另一个人
 
-所以下一步还不是挑淘汰算法，**而是定义谁拥有内存、谁只是借用。**
-
-## 2. C++ 基础：拥有、借用和观察
-
-### 2.1 拥有是负责寿命，借用只是临时使用
-
-在 C 里，`p = q` 只复制地址，谁调用 `free` 得靠约定。C++ 的裸指针 `T*` 也一样。它可以用来传递借用地址，但类型本身不会阻止你把这个地址误当成所有者。
-
-先看一个和缓存无关的小例子。`std` 是标准库的命名空间；`auto` 让编译器根据右边推断变量类型。`ptr` 是 pointer（指针）的缩写。
+C 里可以约定「创建者负责 `free`」。C++ 可以把这个约定写进局部变量的类型。看一个整数就够了，它的值是 42；后面的 4 字节预算是另一件事，不依赖机器上 `int` 的大小。
 
 ~~~cpp
-#include <memory>
-#include <utility>
-
-auto owner = std::make_unique<int>(42); // 创建一个整数，owner 拥有它
-int* view = owner.get();               // view 借用地址；*view 读到 42
-auto next = std::move(owner);           // next 接手，owner 变空
-// 现在 view 仍能读：同一个整数还活着，所有者换成了 next。
-next.reset();                           // 最后一位所有者销毁整数
-// 此后 view 是悬空指针，不要再解引用。
+auto a = std::make_unique<int>(42);
+int* view = a.get();
+auto b = std::move(a);
+*view = 43;       // b 仍保着同一个整数，写入后 *b 也是 43
+b.reset();        // 此处销毁整数；从这里起不能再解引用 view
 ~~~
 
-`view` 就是**借用者**：它能访问整数，但不会让整数多活一秒。`owner` 转交所有权时，整数没有搬家；`next.reset()` 时整数才销毁。C++ 里的 `T&`（引用）也常用于借用已有对象；它本身不是通用的寿命保障。
+这里的 `std::` 表示到 C++ 标准库里找这个名字。下文说的“构造”就是把一个新对象初始化好，“析构”是对象寿命结束时自动执行的收尾。局部变量通常在它所在的那对花括号结束时析构。
 
-### 2.2 三种智能指针分别解决什么问题？
+逐行读。第一行的 `auto` 让编译器从右边推断出 `a` 是 `std::unique_ptr<int>`。它承担释放这个整数的责任。第二行的 `get()` 给你一个普通的 `int*`。这里 **a 是所有者，view 借来访问整数**。第三行用 `a` 移动构造 `b`，接手后 `a` 变空。整数仍在原地址。最后一行 `reset()` 让 `b` 放下它。如果去掉这行，局部变量 `b` 离开作用域时也会自动释放它。若写成 `auto b = a;`，编译器会报错，因为 `unique_ptr` 禁止复制。
 
-| 类型 | 谁拥有对象 | 用在什么地方 |
-|---|---|---|
-| `std::unique_ptr<T>`（unique pointer，独占指针） | 只有一个所有者；能移动转交，不能复制 | 只有一个模块负责管理对象，其他函数临时借用 |
-| `std::shared_ptr<T>`（shared pointer，共享指针） | 可以有多个所有者；复制一份就多一个所有者 | 缓存和调用方都需要独立保住对象 |
-| `std::weak_ptr<T>`（weak pointer，弱指针） | 不拥有对象，不计入强引用数 | 想在以后看看共享对象是否还活着，再决定能否使用 |
+### 如果只写一行 std::move，到底交给谁了？
 
-共享指针会用一块控制信息记录强引用数。复制句柄增加的是**一份所有权**，不复制对象本身。最后一份强引用消失时对象销毁。弱指针还可用来查询或尝试升级；它保留的是查验所需的控制信息，不保留活着的对象。
+先看两段参数一模一样的函数。假设你已经有上面那种独占指针 `a`，每次调用都从一个新建、非空的 `a` 开始。
 
 ~~~cpp
-auto first = std::make_shared<int>(42); // 1 位所有者
-auto second = first;                    // 2 位所有者，指向同一个整数
-std::weak_ptr<int> watch = first;        // 仍是 2 位所有者
-
-first.reset();                          // second 还在，整数仍然活着
-if (auto keep = watch.lock()) {         // 成功：临时增加一位所有者
-    int value = *keep;                   // 这里可以安全读取寿命仍受保护的整数
+void look(std::unique_ptr<int>&& p) {
+    int value = *p;              // 读到 42
+    (void)value;
 }
-second.reset();                         // 最后一位所有者离开，整数销毁
-auto gone = watch.lock();                // 失败：返回空的 shared_ptr
+
+void take(std::unique_ptr<int>&& p) {
+    auto mine = std::move(p);    // 这一行构造了接手的 mine
+}                                // mine 离开作用域，整数释放
 ~~~
 
-`weak_ptr` 不能直接解引用，要先用 `lock()` 获得强句柄。它也常用于打破共享所有权的循环：例如父对象拥有子对象，子对象只需知道父对象是否还在，就可以用弱引用回指。**本练习没有使用 `weak_ptr` 或 `unique_ptr` 管理资源；这里讲它们是为了看出为什么练习选 `shared_ptr`。**
+![同一个独占指针传入 look 和 take 后，分别由哪个变量持有原地址](/images/cpp20-resource-cache-revised/move.svg)
 
-### 2.3 借用一段数组：`std::span`
+调用 `look(std::move(a))` 时，`p` 是外面那个指针变量 `a` 的**别名**。给同一个变量多取个名字，没有构造第二个指针。函数读完返回，`a` 仍能读到 42。即使你在函数里单独写 `std::move(p);`，这条表达式的结果也随即被丢掉，所有权照旧。
 
-C 函数经常接收「首地址 + 元素个数」。C++20 的 `std::span<T>`（连续内存视图）把这两个信息装进一个值里。传给别人的是**一张指向原数组的便签**，并没有复制整段数组，也没有给数组续命。它和弱指针的区别是：**`span` 不跟踪这段内存的寿命，不能像 `weak_ptr` 一样用 `lock()` 判断并锁住存活对象。**
+调用 `take(std::move(a))` 时，开头完全一样。变化发生在函数体内的 `auto mine = std::move(p);`。独占指针的移动构造函数把指向整数的指针交给 `mine`，并清空来源 `p`。由于 `p` 就是 `a`，回到调用方，`a` 也是空的。读这种代码时，可以直接问：**哪一行创建或赋值了那个接手的对象？**
+
+**为什么类型里有两个 &？** 在上述具体类型后面，`&&` 是 C++ 的右值引用符号。函数可以用它接住临时的独占指针，也可以接住调用者显式写成 `std::move(a)` 的指针。对比一下整数：
 
 ~~~cpp
-#include <span>
-
-int values[] = {10, 20, 30};
-std::span<int> view = values;       // 借用 3 个元素，可以写
-view[1] = 99;                       // 改的是 values[1]
-std::span<const int> read = values; // 也借同一段数组，只能通过它读
+int n = 20;
+int& r = n;          // r 是已有变量 n 的别名
+// int& bad = 20;    // 编译失败：可写左值引用不能这样绑定临时整数
+int&& c = 20;        // 临时整数绑定到局部引用，本例中活到 c 的作用域结束
+c = 30;              // 有了名字 c，就能通过这个名字修改该整数
+int& alias = c;      // 同一个整数现在又多了一个别名
 ~~~
 
-拥有数组的作用域结束后，两个视图都不能再读。后面练习里，数组的所有者换成了资源对象内部的 `std::vector`，道理不变。
+`int&&&` 不能直接作为类型来写。读这个例子暂时只需分清两件事：声明里的 `&&` 决定引用可以怎样绑定，之后写出名字 `c` 就能指明那个对象。`const int&` 也能绑定临时整数，只能经此引用读取。对整数做移动赋值仍是赋一个整数值；「移动后来源为空」是这里智能指针的行为。
 
-### 2.4 够读源码的左值、右值和移动
+## 两个人都能决定「我还要用」
 
-不能按等号左右判断。`int b = a;` 里的 `a` 写在右边，仍然是左值。更准确地说，广义左值（generalized lvalue，`glvalue`）能指明对象或函数的身份；它再分为左值和将亡值。右值则包括纯右值和将亡值。**将亡值两边都占：它指明身份，也是右值。**
-
-**图 2｜一个表达式属于哪一类**
-
-![一个表达式属于哪一类](/images/cpp20-resource-cache/diagram-03.svg)
-
-| 表达式 | 类别 | 这里表示什么 |
-|---|---|---|
-| `second` | 左值（lvalue） | 指明名为 `second` 的句柄对象 |
-| `std::move(second)` | 将亡值（expiring value，`xvalue`） | 仍指明同一个句柄；允许接收方转移其资源 |
-| `size + 1`，假设 `size` 是整数 | 纯右值（pure rvalue，`prvalue`） | 计算一个整数结果 |
-| `std::make_shared<int>(42)` | 纯右值 | 函数按值返回一个新句柄，不是对某个已命名句柄取别名 |
-
-`T&` 是左值引用；`const T&` 也可绑定合适的临时结果。`T&&` 在下面的普通类型示例里是右值引用。记住一个重要区别：**即使变量的类型是右值引用，写出变量的名字这个表达式仍是左值。**
+现在回到背包。只用一个独占指针很别扭：交给缓存，背包就要依赖缓存肯留下 A；交给背包，缓存又没法独立保住它等下次命中。换成 `shared_ptr`，双方可以各拿一份**强句柄**。句柄是一个能复制、能放下的变量，每一份都能保证它指向的对象活着。
 
 ~~~cpp
-int n = 10;
-int& a = n;                      // a 是 n 的别名
-const int& b = n + 1;             // b 绑定到这个临时整数
-int&& c = 20;                    // c 的声明类型是右值引用
-// 表达式 c 是左值；表达式 std::move(c) 是将亡值。
+auto entry = std::make_shared<int>(42);   // 缓存持有，1 份
+auto player = entry;                      // 背包也持有，2 份
+std::weak_ptr<int> watch = player;        // 预览窗口只观察，仍是 2 份
+player.reset();                           // 背包放手，还剩 entry
+if (auto keep = watch.lock()) {           // 成功取得一份强句柄，回到 2
+    int pixel = *keep;
+    (void)pixel;
+}                                         // keep 放手，回到 1
+entry.reset();                            // 最后一份强句柄放手，整数销毁
+auto gone = watch.lock();                 // 空指针：此时已经拿不到原对象
 ~~~
 
-`std::move(x)` 本身只转换表达式类别，并不搬内存，也不承诺变量变空。何时真的转移、转移后是什么样，要看接收它的类型。这里的 `shared_ptr` 移动构造明确会把来源清空；`int` 没有这种“清空来源”的动作。`std::move(x);` 单独写一行，并不会使 `x` 失效。
+复制 `player` 时，库会更新同一组所有者共享的计数信息。计数从 1 变 2，整数还是原来那一个。最后一个强句柄消失时，对象才销毁。`watch` 是弱指针，保存了以后再次查验的能力。比如图标预览窗口关掉后，历史记录里可以只留一个弱指针，下次打开先 `lock()`，成功就读，失败再决定是否重新加载。把 `lock()` 的结果保存在局部变量里，直到这次读取结束；单独查一次 `expired()` 无法保证下一刻对象仍活着。即使弱指针仍在，对象销毁后，剩下的控制信息也不能用来读像素。
 
-## 3. 现在打开练习：一段最小的实际调用
+**到这里再选类型就容易了。** 某个模块可以独自决定资源何时销毁，用 `unique_ptr`。缓存、玩家都要独立保证资源寿命，用 `shared_ptr`。历史记录可以接受对象已经消失，用 `weak_ptr`。正在执行的绘制函数只想读几个字节，调用它的人能保证内存活到函数返回，那就让它借用数据。下面看最后一种在练习中怎么写。
 
-下载包里的 `resource_cache.hpp` 是缓存本体，`cache_tests.cpp` 是功能测试，`cache_bench.cpp` 是基准程序。我们先只读本体和一个最小调用。把如下完整程序存到源码同目录，例如 `demo.cpp`；若用命令行编译，启用 C++20。它调用的是真实接口；缓存不是在这段示例里重新实现的。
+## 跑一次真正的 get，认清谁借谁的字节
+
+[下载练习源码](https://blog.timeeternal.cn/downloads/cpp20-resource-cache-source.zip)，解压。缓存实现在 `resource_cache.hpp`。把下面的完整程序保存成同目录的 `first_pixel.cpp`。这里的 A 是代码里的小写键 `"a"`，用四个相同的值填充只是为了方便核对。
 
 ~~~cpp
 #include "resource_cache.hpp"
 #include <iostream>
 
 void fill42(std::span<std::byte> out, std::stop_token) {
-    for (auto& byte : out) {
-        byte = std::byte{42};
+    for (auto& value : out) {
+        value = std::byte{42};
     }
 }
 
 int main() {
-    ResourceCache cache(8);                  // 载荷预算 8 字节
+    ResourceCache cache(4);
     auto result = cache.get("a", 4, {}, fill42);
-
     if (result.status != ResourceCache::Status::ready) {
         return 1;
     }
-    std::span<const std::byte> data = result.resource->bytes();
-    std::cout << data.size() << " bytes, first = "
-              << std::to_integer<int>(data[0]) << '\n';
+
+    auto data = result.resource->bytes();
+    std::cout << "size=" << data.size()
+              << " first=" << std::to_integer<int>(data[0])
+              << " used=" << cache.used_bytes() << '\n';
 }
 ~~~
 
-输出是 `4 bytes, first = 42`。调用告诉缓存四件事：
+在已配置 MSVC 的开发者命令行里执行 `cl /std:c++20 /EHsc /utf-8 first_pixel.cpp`，再运行 `.\first_pixel.exe`。使用配有 C++20 标准库的 GCC 时，可执行 `g++ -std=c++20 -pthread first_pixel.cpp -o first_pixel`，再运行 `./first_pixel`。应看到：
 
-| 传入的数据 | 含义 |
-|---|---|
-| `"a"` | 资源查找名，下文用 A 表示 |
-| `4` | 请求的载荷字节数 |
-| `{}` | 默认的 `std::stop_token`（停止令牌），这次没有关联取消状态 |
-| `fill42` | 未命中时的加载函数，负责往缓存提供的缓冲区写数据 |
+~~~text
+size=4 first=42 used=4
+~~~
 
-`std::byte` 表示一个字节值，不直接当整数运算，所以打印前用 `std::to_integer<int>` 转成整数。`auto& byte` 引用原缓冲区中的元素，写它才会写回去；没有 `&` 就会改到元素的副本。`fill42` 不用自己分配内存，也不用释放它。
+`cache.get("a", 4, {}, fill42)` 逐个参数读：找名字 `"a"`；需要 4 字节；`{}` 创建默认停止令牌，这次没人会通过它要求取消；找不到 A 时，调用 `fill42`。缓存先分配缓冲区，加载器负责把内容写进去。`std::byte` 表示原始字节，打印数值时用 `std::to_integer<int>` 转一下。`for (auto& value : out)` 中的 `&` 让 `value` 成为当前元素的别名。删掉 `&`，循环就只会给每个元素的副本赋值。
 
-### 3.1 读真实返回类型，再指认谁是借用者
+![写入期间 out 从临时资源借字节；返回后缓存和调用方共享同一个资源，data 从它借读](/images/cpp20-resource-cache-revised/borrow.svg)
 
-以下是 `resource_cache.hpp` 中的实际定义，省略不相关成员：
+**写入时谁借谁？** 想象一个 C 函数 `fill(unsigned char *p, size_t n)`。`std::span<std::byte> out` 把「起始位置 + 元素个数」放在一个值里。字节归资源内部的 `vector<std::byte>` 管，`get()` 内部的强句柄保住资源，`fill42` 借来写。在此次回调返回前写完。把 `out` 存进全局变量留到下一帧再写，会破坏加载完成后的只读约定，也可能访问已经释放的内存。
+
+**返回后谁借谁？** 源码中 `using Handle = std::shared_ptr<const Resource>;` 给只读强句柄起了个短名字。下面三个定义节选自头文件。读 `Result` 时先看状态，再读旁边的句柄；`->` 和 C 一样，通过指针式对象访问成员。
 
 ~~~cpp
-// ResourceCache 内
 using Handle = std::shared_ptr<const Resource>;
 enum class Status { ready, cancelled, budget_exhausted };
-
 struct Result {
     Status status;
     Handle resource;
 };
-
-// ResourceCache::Resource 内
-std::span<const std::byte> bytes() const { return bytes_; }
-
-// ResourceCache 的私有缓存条目
-struct Entry {
-    std::string key;
-    Handle resource;
-};
 ~~~
 
-`using` 给长类型取别名；`enum class` 表示一组有名字的状态值。调用成功时，`result.resource` 是持有所有权的 `Handle`；`->` 和 C 一样，用来通过指针式对象访问成员。`const Resource` 表示不能通过返回的指针修改资源，`bytes()` 返回的元素也是只读的。
+缓存链表里的 `Entry::resource` 和上面程序里的 `result.resource` 各持一份 `Handle`，它们指向同一个 `Resource`。`auto data = result.resource->bytes();` 拿到的是 `std::span<const std::byte>`，只能通过这个视图读。调用方手里同时有两样东西：让资源活着的 `result.resource`，和实际拿来读的 `data`。
 
-**图 3｜资源只有一份，谁拥有它，谁只是借它？** 以下是加载时和返回后两个时刻，不要把它们读成同一时刻的四条引用。
+假如想跨帧保存图标，可以把 **Handle 本身**存到背包对象里，每次绘制再取 `bytes()`。如果只写 `auto data = cache.get("a", 4, {}, fill42).resource->bytes();`，临时返回值会在分号处销毁（此处假设已成功）。缓存还保留 A 时可能读起来一切正常。下一次淘汰 A 后，这个 `span` 没有收到任何通知；`data.size()` 甚至仍可显示 4。**长度描述的是视图创建时覆盖几个元素，不能拿来判断这些元素是否还活着。**
 
-~~~text
-① 写入阶段：还没有对外发布
-get() 内的临时 shared_ptr ──强持有──→ Resource
-                                         └── vector 载荷
-                                                ↑
-                          fill42 的 out ──借写───┘
+## 4 字节实验：玩家 reset 后，为什么账上还是 4？
 
-② 返回成功后：缓存里有条目，调用方也拿到了句柄
-缓存：Entry::resource ──强持有──┐
-                                ├──→ 同一个 Resource ──拥有──→ vector 载荷
-调用方：result.resource ─强持有──┘                                 ↑
-调用方：data（bytes() 的返回值）─────────────────────────────借读──┘
-~~~
-
-| 变量 | 谁在用 | 对寿命有什么影响 |
-|---|---|---|
-| `Entry::resource` | 缓存条目 | 共享拥有。条目在，资源至少有这一份强引用 |
-| `result.resource` | 请求 `get()` 的调用方 | 共享拥有。只要保留它，资源就不会因缓存销毁而消失 |
-| `out` | `fill42` 加载函数 | 借写。应在这次加载调用内使用，不要存起来以后继续写 |
-| `data` | 调用方里实际读取字节的代码 | 借读。保留 `data` 不会延长资源寿命，需要同时保留强句柄 |
-
-前两行拥有的是 `Resource`；后两行借的是 `Resource` 内部那段连续字节。**调用方可以同时是资源的共同所有者和字节的借用者**，因为 `result.resource` 和 `data` 是两个不同的变量。
-
-下面的对照只示意寿命，用假设的 `getResult()` 返回一个同样类型的成功结果：
+拿张纸，画两列。左边记「谁手里有 A 的强句柄」，右边只记「缓存给活着或正在加载的资源算了几字节」。每执行完一行，两列各填一次。以下代码沿用上面的 `fill42`，重新创建一个空缓存。
 
 ~~~cpp
-auto keep = getResult().resource;  // 把强句柄保存下来
-auto good = keep->bytes();         // keep 活着且不被重置，就能读 good
-
-auto fragile = getResult().resource->bytes();
-// 临时 Result 在分号处销毁。fragile 只是视图，不能保证资源仍活着。
-// 若缓存仍持有资源，视图可能暂时有效；条目被淘汰后就不能读了。
+ResourceCache cache(4);
+auto player = cache.get("a", 4, {}, fill42).resource;
+auto backup = player;
+player.reset();
+auto first = cache.get("b", 4, {}, fill42);
+backup.reset();
+auto retry = cache.get("b", 4, {}, fill42);
 ~~~
 
-这里没有给 `Resource` 增加 `weak_ptr`。即使另外保存一个弱指针，缓存也不会为了它保留资源；只有 `lock()` 成功取得的强句柄能保住资源。若要留给其他模块长期读取，传 **`Handle` 或一份独立的数据副本**，不要只传 `span`。
+| 执行完哪一行 | 谁还持有 A | 账上写谁 | 你能观察到什么 |
+| --- | --- | --- | --- |
+| 拿到 player | 缓存、player | A 的 4 | 玩家能读 A |
+| 复制给 backup | 缓存、player、backup | A 的 4 | 多了句柄，没有复制像素 |
+| player.reset() | 缓存、backup | A 的 4 | backup 仍能读 A |
+| 第一次请求 B | 缓存、backup | A 的 4 | first.status 是 budget_exhausted，B 的加载器没有执行 |
+| backup.reset() | 只有缓存 | A 的 4 | 如果现在再请求 A，仍会命中 |
+| 再请求 B | 无 | B 的 4 | retry.status 是 ready，原来 A 的预算已还回 |
 
-### 3.2 把源码的角色串起来
+![4 字节预算下，请求被拒、放下句柄、重试并换成 B 的全过程](/images/cpp20-resource-cache-revised/lifetime.svg)
 
-| 代码位置 | 这部分负责的事 | 后面去哪看 |
-|---|---|---|
-| `ResourceCache` 和 `Entry` | 记录名字、查找位置和淘汰顺序 | 第 5 节 |
-| `Resource` | 保存一段 `vector<std::byte>` 动态连续数组，并持有预算记录 | 第 4 节 |
-| `Budget` 与 `Reservation` | 记下用了多少字节，保证载荷销毁时归还 | 第 4 节 |
-| `get()` | 查表、判断空间、分配、加载，并把完成的资源放进表 | 第 6 节 |
+想先自己试一遍，可以[打开 4 字节缓存实验](/downloads/cache-budget-lab.html)，依次点「取 A 并持有」「请求 B」「释放 A 句柄」「请求 B」，留意两次请求 B 的结果。
 
-从这里开始才讨论练习的内部实现。先讲一笔空间怎么计账，再讲它按什么规则淘汰，最后把它们接到一次请求上。
+最后两行最容易看错。`backup.reset()` 的效果是让 A **具备被淘汰的条件**。缓存存在的目的就是留着可能再用的数据，所以这时仍然保留 A。等 B 再次请求，缓存才移除 A 的条目，最后一个强句柄消失，A 的载荷销毁，账从 4 变 0。然后给 B 预留 4，再加载。调用前后读到的都是 4，中间却发生了一次完整的归还与重新登记。
 
-## 4. 预算怎样跟着对象活着？
+反过来想：如果把缓存表项强行删掉，但 `backup` 还在呢？按名字查不到 A 了，`backup` 仍然得能读到 A。因此记账要跟着活着的资源走。仅靠「表里有几个名字 × 每份多大」来估算可用预算，就会把这 4 字节算错。
 
-### 4.1 先读这三个角色
+**试一处小改动。** 在 `backup.reset()` 之前写 `std::weak_ptr<const ResourceCache::Resource> watch = backup;`。若只留 `watch`，重试 B 可以成功，此后 `watch.lock()` 为空。若还写了 `auto pin = watch.lock();` 并让成功取得的 `pin` 一直活到重试 B，那 B 仍会被拒绝。把[逐步输出示例](/downloads/cache_walkthrough.cpp)保存为源码同目录下的 `cache_walkthrough.cpp`。按上节命令把文件名替换成 `cache_walkthrough.cpp`，编译后运行，即可比较这两个结果。
 
-| 名字 | 里面放什么 | 负责什么 |
-|---|---|---|
-| `Budget` | `std::atomic<std::size_t> used{0}` | 记录已登记的字节数，可被多个线程原子修改 |
-| `Reservation` | 指向 `Budget` 的共享指针，以及本笔 `bytes_` | 创建时登记，析构时归还；归还责任只能转交，不能复制 |
-| `Resource` | 一份 `Reservation` 和一份 `std::vector<std::byte>` | 持有预算记录，以及实际的连续字节 |
+## 把预算加到 8：为什么第三张图挤掉的是 B？
 
-`limit_` 是该缓存的上限，`used` 则是活着的预算记录之和，**包含已经登记但还在加载的资源**。`std::size_t` 是标准库提供的无符号大小类型，不是“固定为 32 位”的类型。代码按逻辑载荷字节记账，不包含链表节点、字符串、哈希表、共享指针的控制块、分配器额外开销，也不等于操作系统显示的进程内存。
+这里重新开始。预算 8，A、B、C 各占 4。每次取到资源就当场用完，**不把返回的句柄存在变量里**。这句话改变了实验条件。上一节里光是一个 `backup` 就能让淘汰结果不同。
 
-### 4.2 构造时登记，析构时归还
+按顺序访问 **A → B → A → C**。前两次刚好装满，第三次再拿 A 时，它已在缓存里，加载器不会再跑。第四次要给 C 腾位置，A 和 B 选谁？可以挑距离上一次使用最久的 B。这个规则叫 LRU（Least Recently Used，最近最少使用）。
 
-这就是 **RAII（Resource Acquisition Is Initialization，资源获取即初始化）**。把取得或登记资源的动作放到构造阶段，把归还动作放到析构阶段。普通离开作用域、提前 `return`、异常导致栈展开时，已构造完成的局部对象都会按规则析构。这里登记的是预算额度，载荷由另一个成员持有。
+![4 次访问后的链表，最近使用在左；第三次命中 A，第四次从右端淘汰 B](/images/cpp20-resource-cache-revised/lru.svg)
 
-~~~cpp
+练习把三个问题交给三个容器。拿着名字找 A，用 `unordered_map` 从键找链表节点，平均常数时间。记住访问先后，用 `list<Entry>`，最近使用的在队头。命中时，`lru_.splice(lru_.begin(), lru_, entry);` 把现有节点移到最前；哈希表里存的迭代器仍指向这个节点，既不用复制资源，也不用重写索引。像素本身放在 `Resource` 里的 `vector<std::byte>`，元素连续，加载器可以一次借出整段。哈希表存的是**节点的位置**，所以不会给 A 再添一份强句柄。
+
+从队尾看候选者时，源码先检查 `candidate->resource.use_count() == 1`。在上面的单线程实验中，1 表示只看到节点自己这一份强句柄。若 B 还被背包持有，就跳过 B 看 A；若 A、B 都有人拿着，C 会失败。LRU 决定**先看谁**，强句柄决定**看见它时能不能腾出空间**。为了跨过仍在用的条目，最坏会扫描整条链表。多线程里 `use_count()` 是观察当时的值，外部弱指针还可能在另一线程成功 `lock()`。程序最终按实际剩余预算决定能否加载。
+
+源码用 `size` 表示本次请求需要的字节数。先判断 `size > limit_`，超大请求直接拒绝。其余情况只要 `used_bytes() > limit_ - size` 就继续尝试腾空间。例如上限 8、本次需要 4，旧资源最多能留下 4。这样写也避开了用无符号整数直接计算 `used + size` 可能发生的溢出。
+
+还有一种值得亲手算的情况：A、B 各 4，背包持有 A，只有缓存持有 B。这次 C 要**整整 8**。缓存跳过 A、淘汰 B，空出 4；扫完整条链仍凑不出 8，返回 `budget_exhausted`。这时 `used_bytes()` 是 **4**。C 没进来，但 B 已经出去了，再请求 B 要重新加载。源码的算法边扫边删，没有在失败时把先前删掉的条目放回。
+
+
+## 资源正在加载，4 字节该记在谁头上？
+
+假设缓存上限是 4 字节。线程甲进入 A 的加载器，正在填充缓冲区，四个字节还没写完，索引里自然查不到 A。这时线程乙来要 4 字节的 B。如果只把**已经放进索引**的资源算进预算，乙就会看见一张空表，也开始分配。两人各用 4 字节，上限就守不住了。
+
+这里的 4 字节只计算载荷，也就是四个像素分量。哈希表节点、资源名、共享指针的控制信息以及分配器本身都要占用额外空间。任务处于加载中时，即使字节还没填满，也要先占好额度。因此，任务管理器里显示的进程内存不会等于 used_bytes()。
+
+练习把登记时间提前到分配之前。登记的凭据叫 `Reservation`，保存两项信息，即哪本账（`budget_`），多少字节（`bytes_`）。下面是 `resource_cache.hpp` 中这个类的三个成员函数。
+
+```cpp
 Reservation(std::shared_ptr<Budget> budget, std::size_t bytes)
     : budget_(std::move(budget)), bytes_(bytes) {
     budget_->used.fetch_add(bytes_, std::memory_order_relaxed);
 }
 Reservation(Reservation&&) noexcept = default;
-Reservation& operator=(Reservation&&) = delete;
 
 ~Reservation() {
     if (budget_) {
         budget_->used.fetch_sub(bytes_, std::memory_order_relaxed);
     }
 }
-~~~
+```
 
-1. 冒号到花括号之间是**成员初始化列表**，在执行函数体之前初始化成员。`budget` 是本次调用的参数，`budget_` 是对象里的成员；后者接过参数的共享指针。`bytes_(bytes)` 保存字节数。
-2. `fetch_add` 和 `fetch_sub` 把“读旧值并加减”作为一个原子操作；这里忽略它们返回的旧值。`memory_order_relaxed` 提供这里计数需要的原子性，但不负责发布资源内容，也不把“检查余额再登记”两步合并成一步。
-3. `Reservation(Reservation&&) noexcept = default` 是默认的移动构造，逐成员执行：转交共享指针，复制普通整数。`noexcept` 写明此函数不会用异常退出。**它不会再次执行上面那个登记构造函数。**
-4. `= delete` 明确禁用移动赋值；如果随便把两份已有预约互相覆盖，就可能让旧的归还责任丢失。这段代码只需要“构造新对象时接手”，不需要“给已经存在的预约重新赋值”。声明移动构造后，这个类的隐式复制操作也不可用。
-5. `~Reservation()` 是析构函数。移走后的记录，其 `budget_` 已为空，析构时跳过；接手的记录才减一次。这里检测的是“还握不握着归还责任”，不是 `bytes_` 是否为零。
+刚创建一张 4 字节凭据，构造函数就给 `used` 加 4。接着 `get()` 想把凭据交给即将装数据的 `Resource`。为什么这里可以一路移动，却绝不能重复扣款？
 
-**图 4｜同一笔 4 字节预约转交后只还一次**
+1. `Reservation(Reservation&&) = default` 让编译器逐个移动成员。源对象里的 `shared_ptr` 被移走后变空，新对象接过同一本账；普通整数成员被复制，两个对象的 `bytes_` 此时都等于 4。
+2. 移动构造没有执行 `fetch_add`。转交前后依然只登记过一次。
+3. 旧凭据退出作用域时，`if (budget_)` 为假，跳过减法。只有手里还握着账本的那张凭据会减 4。这就是本例的 RAII：把加账和还账分别绑在对象的构造与析构上。
 
-![同一笔 4 字节预约转交后只还一次](/images/cpp20-resource-cache/diagram-04.svg)
+再看 `Resource` 中两个成员的**声明顺序**。C++ 按声明顺序构造成员，按相反顺序析构。
 
-传给构造函数的通常是缓存自己的 `budget_`（一个左值）。**先复制到参数，再移交给记录的成员**，所以缓存仍能记账。随后把记录移进 `Resource`，转移的是同一笔预算责任，不是新扣一次。
+```cpp
+Reservation reservation_;        // 先接住凭据，最后还账
+std::vector<std::byte> bytes_;   // 后分配字节，先释放缓冲区
+```
 
-~~~cpp
-Resource(Reservation reservation, std::size_t size)
-    : reservation_(std::move(reservation)), bytes_(size) {}
+这样安排连分配失败也能处理。如果 `vector` 构造时抛出异常，已经构造好的 `reservation_` 会自动析构，归还刚登记的 4 字节。若一切正常，最后一个资源句柄消失时，才先销毁 `bytes_`，再归还预算。
 
-// 声明顺序：
-Reservation reservation_;
-std::vector<std::byte> bytes_;
-~~~
+还有一个容易漏掉的顺序：**缓存本身可以早于资源销毁**。例如调用方把 B 的句柄保存在外层作用域。内层的缓存销毁时，它在链表里的那份句柄消失，外层句柄仍能读到 B。凭据里保存的也是账本的 `shared_ptr`，所以将来销毁 B 时，仍有一本活着的账可还。缓存、B、账本是三个对象，可以在三个不同的时刻结束生命。
 
-成员按**声明的逆序**销毁，所以先销毁 `bytes_`，再销毁 `reservation_`。这让逻辑预算归还发生在载荷释放之后；不代表分配器一定马上把内存交还操作系统。如果缓存先销毁，但某个调用方还持有 A，A 内部的预约仍持有 `Budget`，以后依然能完成扣减。
+## 顺着一次 get，看清锁在哪里放手
 
-**图 5｜缓存先销毁，账本还能活着**
+`std::mutex` 是互斥锁。这里的规则是：修改索引或 LRU、作出“预算够，准许登记”的决定，都要先取得同一把锁。填充 A 的字节可能很慢，只要 A 尚未交给其他读者，这段工作就可以在锁外做。一次未命中的请求经过三段。
 
-![缓存先销毁，账本还能活着](/images/cpp20-resource-cache/diagram-05.svg)
+| 时刻 | 这一段做什么 | 此时另一线程来取 B |
+| --- | --- | --- |
+| 持锁查找 | 检查停止请求，再查 A；若未命中，试着腾空间并登记 4 字节 | 等锁；不可能和甲同时花掉同一份余量 |
+| 解锁加载 | 再检查停止请求，创建 A，把可写视图交给加载器 | 能进入缓存；A 尚未发布，但预算已包含它的 4 字节 |
+| 重新持锁 | 再检查停止请求，再查一遍 A；若仍缺失，插入 LRU 和索引，返回句柄 | 以后查到的是已经填完的 A |
 
-## 5. 查找和淘汰：为什么用了三个容器？
+中间这一段在源码里长这样。变量 `lock` 是持有互斥锁的 `unique_lock`。执行 `unlock()` 之后，其他线程就能查找它们要的资源。
 
-这里的 **LRU（Least Recently Used，最近最少使用；按最近一次使用时间淘汰）** 是一个顺序规则。实现不仅要挑最久未用的条目，还要跳过仍被外部持有的条目。
-
-~~~cpp
-std::list<Entry> lru_;
-std::unordered_map<std::string, std::list<Entry>::iterator> index_;
-~~~
-
-| 容器 | 记住了什么 | 为什么选它 |
-|---|---|---|
-| `vector<byte>`，动态连续数组 | 真正的载荷数据 | 加载器可以拿一段连续内存填充，读取端也可以顺序访问 |
-| `list<Entry>`，双向链表 | 条目按访问新旧排队 | 已知节点位置后可用 `splice` 在同一链表内把它挪到队头，不搬载荷，原迭代器仍有效 |
-| `unordered_map`，哈希表 | 从字符串名字找到链表节点的位置 | 查找通常是常数时间；不能靠哈希表顺序寻找最旧条目 |
-
-`iterator`（迭代器）先理解为“定位容器元素的句柄”。删除某个节点后，指向它的迭代器不能再用，所以淘汰时会先删除索引，再删除链表节点。哈希查找是平均或通常常数时间，不是最坏情况保证；淘汰可能一路扫描多个被占用的节点。
-
-下面是从实际代码摘出的尾部扫描。进入函数前，调用方已确认请求大小没有超过预算上限。`cursor` 指的是扫描边界，不是一定要删的节点。
-
-~~~cpp
-auto cursor = lru_.end();
-while (used_bytes() > limit_ - size && cursor != lru_.begin()) {
-    const auto candidate = std::prev(cursor);
-    if (candidate->resource.use_count() == 1) {
-        index_.erase(candidate->key);
-        cursor = lru_.erase(candidate);
-    } else {
-        cursor = candidate;
-    }
-}
-return used_bytes() <= limit_ - size;
-~~~
-
-`lru_.end()` 在最后一个节点之后，第一次 `std::prev(cursor)` 取到队尾。如果删了候选项，`erase` 会返回它原来的下一个位置；如果不能删，就把边界移到候选项。两条分支下一轮都会再向队头看一步，直到凑够空间或查遍了链表。
-
-这里要盯住 `candidate->resource.use_count() == 1`：在这个实现中，访问索引和拿句柄的路径受同一把锁保护；缓存从尾部扫描时，如果只观察到链表节点的这一份共享所有权，就尝试移除该条目。否则跳过。**最旧条目如果仍在用，就继续往前找；如果一路都没有足够的可回收空间，本次请求就失败。** 这不是任意程序里“用 `use_count()` 就能做通用同步”的规则。
-
-同一个名字还必须对应同一个大小：`find_locked()` 发现已缓存的资源大小与新请求不符，会抛出 `std::invalid_argument`。实际接入资源系统时，如果资源可能换版本，同样大小也不能保证内容是一份，调用方需要定义带版本的名字或额外的失效规则；本练习没有替调用者做这件事。
-
-## 6. 跟着真实的 `get()` 走一遍
-
-`get()` 分成三个阶段，其中第一、三段持锁，中间让可能很慢的加载在锁外进行。下面是实际分支的简化流程，接下来分别看关键代码。
-
-~~~text
-拿锁 → 检查取消 → 按名字查找 ──命中──→ 返回旧句柄
-                      │ 未命中
-                      ▼
-          检查大小 → 尝试淘汰 → 登记预算   （还持锁）
-                      │ 登记成功
-                      ▼
-          解锁 → 再查取消 → 创建缓冲区 → 调用加载器
-                      │ 加载正常返回
-                      ▼
-          重新拿锁 → 再查取消 → 再查名字
-                                  ├─ 已有人发布：返回对方的对象
-                                  └─ 仍然没有：把自己的对象放进表
-~~~
-
-大小超过上限，或者扫描过后空间仍不够，就返回 `budget_exhausted`。观察到停止请求就返回 `cancelled`。如果加载器抛出异常，异常向外传播；两种退出路径都会让已构造的临时对象按规则析构。
-
-**图 6｜get() 的两个持锁阶段与锁外加载**
-
-![get() 的三段锁边界](/images/cpp20-resource-cache/diagram-07.svg)
-
-### 6.1 第一段：拿锁，查找，登记
-
-`std::unique_lock lock(mutex_);` 创建一个锁管理对象并取得互斥锁。这里的 `unique_lock` 不是 `unique_ptr`：一个管理锁，一个管理对象寿命。它们都用同一个 RAII 思路：退出函数时，如果 `lock` 仍持锁，它的析构函数就解锁。
-
-先检查取消，再调用 `find_locked()`。命中就更新 LRU 位置并返回已有句柄；没命中，用 `make_room_locked(size)` 找空间。空间够才构造 `Reservation`。判断写成 `used <= limit_ - size`，先用 `size > limit_` 拒绝超大请求，避免用无符号数算出一个下溢的余额。**此时预算已经扣了，但缓冲区还未一定分配，结果也没进索引。**
-
-### 6.2 第二段：释放锁，再分配和加载
-
-~~~cpp
+```cpp
 Reservation reservation(budget_, size);
 lock.unlock();
-
 if (stop.stop_requested()) {
     return {Status::cancelled, {}};
 }
-
 auto resource = std::make_shared<Resource>(std::move(reservation), size);
 std::forward<Loader>(load)(std::span<std::byte>(resource->bytes_), stop);
-~~~
+```
 
-先登记，再解锁，让其他线程不必等这次慢加载才可以查别的资源。同一把锁负责串起「查余额 → 淘汰 → 登记」；仅仅把计数器改成原子变量，并不能让多步操作变成一步。`make_shared<Resource>` 创建资源对象并返回共享指针；它把预约交给资源并构建 `vector`。`template <class Loader>` 让同一段 `get()` 可以接收不同加载器。这里的 `Loader&&` 是推导出来的**转发引用**，不能机械地当成“只能接收右值”；`std::forward` 会根据推导结果保留传入时的左值或右值性质。初读时把最后一行当成“调用加载器，传入写入视图与停止令牌”就够了。
+初读时，把最后一行读成“调用传进来的加载器，把写入范围和停止令牌交给它”就够了。`Loader&&` 用在这个需要推导 `Loader` 的函数模板里，能接收具名函数对象，也能接收临时 lambda。`std::forward` 保留调用者传入时的值类别。
 
-`stop_requested()` 只是检查有没有人请求停止，不会杀线程。假如加载器不检查停止令牌，或者正卡在一个不能中断的读操作里，它不会立即停。即使如此，加载返回后仍有一次取消检查。
+预算计数为什么还要用原子加减？锁住的是缓存里的查找和登记；最后一个外部句柄却可能在另一线程销毁，根本不会经过 `get()`。原子操作保证同时还账时不会把一次减法覆盖掉。`memory_order_relaxed` 足以更新这个数字。源码中 `Budget` 只有一个成员 `std::atomic<std::size_t> used{0};`，初值为零，表示已登记的载荷字节数。保证读者取得填完的 A，靠的是**填完之后才持锁发布，读者也持锁查找**。
 
-### 6.3 第三段：重新拿锁，检查取消和重复发布
+### 两个人来的都是 A，为什么要再查一次？
 
-重拿锁后先检查取消，再查一次相同名字。因为别的线程可能在你加载期间已经把 A 放了进去。只有还没命中时，才向链表插入条目并登记索引：
+把上限改成 8，每份 A 为 4 字节。甲查不到 A，登记 4，解锁开始填。乙这时也查不到 A，又登记 4，也开始填。在这一刻，缓存里有几项？**索引里零项，实际已有两份待发布的数据，账上是 8。**
 
-~~~cpp
-lru_.push_front({key, resource});
-try {
-    index_.emplace(lru_.front().key, lru_.begin());
-} catch (...) {
-    lru_.pop_front();
-    throw;
+![两个线程同时请求 A，各占 4 字节，第二次查找让它们取得同一个已发布对象](/images/cpp20-resource-cache-revised/concurrent.svg)
+
+假设甲先回来，复查后把它填好的 A 放入索引。乙回来时也会执行下面这段。如果命中，它把甲的 A 交给自己的调用方。函数随即返回，乙自己的临时 `resource` 失去最后一个所有者，析构还 4。最后，两人拿到的句柄指向同一个 A，账上是 4，加载器却确实执行了两次。
+
+```cpp
+if (auto hit = find_locked(key, size)) {
+    return {Status::ready, std::move(hit)};
 }
-return {Status::ready, std::move(resource)};
-~~~
+```
 
-如果链表插入成功、哈希表插入抛出异常，删除刚插入的链表节点并重新抛出异常，避免得到“链表有 A、索引查不到 A”的半成品。正常返回后，链表保留一份句柄，调用方也拿到一份。
+换个条件试算：若上限只有 4，甲尚在加载期间，乙来要同一个 A 会怎样？它查不到已发布的条目，也凑不出另一个 4，会直接拿到 `budget_exhausted`。练习没有“跟着甲等这一单”的队列。
 
-| 退出路径 | 调用方看到什么 | 这一笔预约怎么结束 |
-|---|---|---|
-| 已命中 | `ready` 和现存资源 | 本次没有新登记 |
-| 预算不足 | `budget_exhausted`，空句柄 | 本次没有新登记；已淘汰的旧条目不会自动恢复 |
-| 登记后、创建资源前取消 | `cancelled`，空句柄 | 局部预约析构 |
-| 加载抛异常 | 异常继续抛出，不是一个失败状态值 | 临时资源销毁，预约归还 |
-| 加载结束后观察到取消 | `cancelled`，空句柄 | 临时资源销毁，不发布 |
-| 另一线程已经发布 | `ready` 和对方已发布的资源 | 自己加载的那一份销毁 |
-| 正常发布 | `ready` 和自己的资源 | 资源继续持有预约，直到最后一份句柄释放 |
+### 中途取消和出错，调用方分别看见什么？
 
-## 7. 现在开始手算：从 4 字节到并发加载
+| 发生的事 | 调用方得到什么 | 谁来收尾 |
+| --- | --- | --- |
+| 命中，或成功发布 | `ready` 和只读句柄 | 最后一个所有者释放资源 |
+| 请求超过上限，或可回收的字节不够 | `budget_exhausted` 和空句柄 | 本次没有新凭据；腾空间时已淘汰的旧项保持移除 |
+| 在停止检查处看见取消 | `cancelled` 和空句柄 | 已构造的凭据或临时资源随作用域退出而析构 |
+| 加载器抛异常 | 异常传回调用处 | 临时资源析构，归还新预留的字节 |
+| 在表中找到同名条目，但大小不同 | 抛出 `std::invalid_argument` | 现有条目仍在，调用者应核对资源名与大小 |
 
-下面每个小节都**重新创建一个空缓存**，它们不是连续发生的操作。名字 `"a"` 写成 A，`"b"` 写成 B，`"c"` 写成 C。表中的 `used` 是 `used_bytes()` 读到的数字；“持有 A 的份数”只数每一行操作完成后仍存活的强句柄。
+发布还得同时写两个容器。实现先向链表头插入节点，再向哈希表插入索引。假如第二步抛异常，`catch (...)` 会先 `lru_.pop_front()` 撤回新节点，再 `throw;` 原样向外抛。若少这一步，缓存会多养一个再也无法按名字查到的节点。
 
-### 7.1 预算 4：调用方还拿着 A，B 能进来吗？
+`stop_token` 让工作线程能询问“有人要求我停吗”。`request_stop()` 发出请求，正在读文件的加载器仍得自己找到能停下来的位置。最后一次发布前检查若已经通过，此后才发出的取消也可能赶不上本次返回。
 
-设 `ResourceCache cache(4)`，A 和 B 的载荷各 4 字节。`fill42` 就是第 3 节写的加载器。下表为了突出所有权，在拿到结果后只保留 `.resource`，不另留一个 `Result`。
+下载包里的 `test_cancel_in_flight` 用两个初值为 1 的 `std::latch` 把这一幕固定下来。可以把每个闩锁想成一扇只开一次的门：`wait()` 等门开，`count_down()` 把计数从 1 减到 0，打开门。
 
-| 做了什么 | 持有 A 的一方 | 还有几份 | `used` |
-|---|---|---:|---:|
-| 取得 `a` | 缓存、`a` | 2 | 4 |
-| `auto second = a;` | 缓存、`a`、`second` | 3 | 4 |
-| `auto moved = std::move(second);` | 缓存、`a`、`moved` | 3 | 4 |
-| `a.reset();` | 缓存、`moved` | 2 | 4 |
-| 此时请求 B | A 仍有人用，不能淘汰；返回 `budget_exhausted` | 2 | 4 |
-| `moved.reset();` | 只剩缓存；此时 A 还没销毁 | 1 | 4 |
-| 重试 B，缓存移除 A | A 最后一份所有权释放 | 0 | 0 |
-| 给 B 登记并加载 | B 的预算算进去 | A 已销毁 | 4 |
+1. 工作线程登记 A 的 4 字节，进入加载器。它打开第一扇门 `loading` 告知主线程“我已经进来了”，随后在第二扇门 `resume_loader` 前等待。
+2. 主线程通过第一扇门，此时肯定能看到 `used_bytes() == 4`。它尝试加载 B，得到预算不足；接着对工作线程调用 `request_stop()`，再打开第二扇门。
+3. 加载器恢复，看到停止请求，跳过填充。回到 `get()` 后，发布前的检查返回 `cancelled`。主线程用 `join()` 等工作线程结束，再检查预算为 0。这时重新请求 A 就能成功。
 
-常见误会是以为引用计数从 3 变 2，预算也应变少。一份是**有多少所有者**，另一份是**还活着的载荷总字节数**。它们不是同一个数字。
+## 用下载包验证自己的判断
 
-这张表里，缓存什么时候还能查到 A、玩家什么时候还能读 A，以及 `used` 何时减少，是三个不同的问题。哪怕强行把 A 的缓存条目移除，强句柄 `moved` 还在也不会释放载荷。本练习选择**跳过**这样的条目。
+解压[配套 C++20 源码](https://blog.timeeternal.cn/downloads/cpp20-resource-cache-source.zip)，进入含有 `CMakeLists.txt` 的目录。在装有 Visual Studio 2022 C++ 桌面开发工具和 CMake 的 Windows 电脑上，用 PowerShell 执行：
 
-如果想直接重现，把第 3 节示例的 `main()` 换成下面这一段。`assert` 是调试断言，条件不满足就中止；运行这段时用调试配置，不要定义 `NDEBUG`（禁用断言的宏）。
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+.\build\Debug\cache_tests.exe
+```
 
-~~~cpp
-#include <cassert>
+CTest 只列一个 `resource_cache`，因为它启动一个测试程序；打开 `cache_tests.cpp` 的 `main()`，能看到里面依次执行了五个测试函数。自己运行程序，通过时会打印 `5 cache tests passed`。如果想单步看，打开生成的解决方案，把 `cache_tests` 设为启动项目，在下面任一处下断点。
 
-int main() {
-    ResourceCache cache(4);
-    auto a = cache.get("a", 4, {}, fill42).resource;
-    auto second = a;
-    auto moved = std::move(second);
-    a.reset();
+| 测试函数 | 停在哪儿，观察什么 |
+| --- | --- |
+| `test_handle_lifetime` | 停在 `survivor.reset()`，单步后看 A 仍在缓存；再走一次申请 B，观察谁接手这 4 字节 |
+| `test_lru` | 在 `lru_.erase(candidate)` 看候选项的名字；序列 A、B、A、C 应先淘汰 B |
+| `test_loader_failure` | 在 `~Reservation()` 看抛异常的加载器怎样还账；再看已取消的请求即使能命中也返回取消 |
+| `test_cancel_in_flight` | 在主线程读 `used_while_loading` 处停下；这时 A 还未发布，预算已满 |
+| `test_concurrent_misses` | 在回锁后的 `find_locked()` 停下；两次加载完成后，比较 `first.resource == second.resource` |
 
-    auto blocked = cache.get("b", 4, {}, fill42);
-    assert(blocked.status == ResourceCache::Status::budget_exhausted);
-    assert(cache.used_bytes() == 4);
+最后再看 `cache_bench`。它用内存填充模拟加载，每份 4 KiB，上限 256 KiB，最多能为 64 份这样的数据登记预算。分别请求 32 个名字和 256 个名字，再把线程数从 1 改为 4。每个线程执行 20,000 次请求。
 
-    moved.reset();
-    assert(cache.used_bytes() == 4); // 缓存条目还持有 A
+```powershell
+cmake --build build --config Release --target cache_bench
+.\build\Release\cache_bench.exe
+```
 
-    auto retry = cache.get("b", 4, {}, fill42);
-    assert(retry.status == ResourceCache::Status::ready);
-    assert(cache.used_bytes() == 4); // 现在是 B 的 4 字节
-}
-~~~
+先看 `loads`（实际运行加载器的次数）和 `hits`（直接复用的次数），再看 `rejected`（预算不足的次数）。接着比较 `ops/s`，也就是每秒完成的请求数。单次等待用 `p50_us` 和 `p99_us` 看：把从请求开始到返回的耗时按从小到大排列，前者取大约排在中间的样本，后者取约 99% 位置的样本，单位都是微秒。`max_sampled_bytes` 取自每次请求返回后的预算读数；两个采样点之间短暂出现过的峰值，可以用前面的闩锁测试专门观测。
 
-### 7.2 预算 8：三份资源都要 4，为什么先淘汰 B？
+## 回到背包里的那个像素
 
-**图 7｜一次 A、B、A、C 的淘汰**
+假如今天只在自己的项目里改一个接口，可以先给“获取图标”写一句使用约定：“调用方需要跨帧使用，就保存返回的句柄。绘制函数只在本次调用内借用像素。”这句话足以决定，背包里适合存 `Handle`，绘制参数适合用 `span<const std::byte>`。
 
-![一次 A、B、A、C 的淘汰](/images/cpp20-resource-cache/diagram-06.svg)
+现在再看最初的问题。背包还拿着 A，B 就得等以后重试。背包关掉，缓存还留着 A，下一次打开可以直接命中。此时如果先来的是 B，它才会触发淘汰，让同一份 4 字节预算从 A 转给 B。
 
-| 操作（预算 8；每份 4；用完放掉句柄） | 队头 → 队尾 | `used` |
-|---|---|---:|
-| 加载 A | A | 4 |
-| 加载 B | B → A | 8 |
-| 访问 A（命中，移动已有节点） | A → B | 8 |
-| 加载 C，先从尾部淘汰 B | A | 4 |
-| C 登记、加载并发布 | C → A | 8 |
+想核对标准库的精确定义，可以在读过代码后再查这三处。[C++20 草案中的 move 与 forward](https://timsong-cpp.github.io/cppwp/n4861/forward) · [weak_ptr::lock](https://timsong-cpp.github.io/cppwp/n4861/util.smartptr.weak.obs) · [span 的借用语义](https://timsong-cpp.github.io/cppwp/n4861/span.overview)
 
-
-上表每次请求结束就放掉外部返回值，例如只读取 `cache.get("a", 4, {}, fill42).status`，临时 `Result` 在整个表达式结束时销毁。若调用方一直留着 B 的 `Handle`，即使 B 排在最末，扫描也要跳过去。**访问过的顺序决定先看谁，强引用决定看到了能不能删。**
-
-### 7.3 请求失败，也可能改变缓存
-
-另建一个预算 8 的缓存。保留 4 字节的 A，只让缓存自己持有 4 字节的 B。现在请求一个 **8 字节**的 C，注意这次 C 的大小和上节不同：
-
-| 步骤 | 动作 | `used` |
-|---|---|---:|
-| 请求前 | A 有外部句柄，B 没有 | 8 |
-| 给 C 找空间 | A 被跳过，B 被淘汰 | 4 |
-| 扫完仍不够 | C 需要空出全部 8 字节；返回 `budget_exhausted`，不调用 C 的加载器 | 4 |
-| 之后请求 B | B 已不在表里，需要重新加载 | 8 |
-
-这是边扫描边淘汰的结果，失败不会回滚已删的条目。另一条独立路径是已经登记了 C、加载器随后抛异常：会还 C 的新预算，同样不会复活之前淘汰的条目。
-
-### 7.4 两个线程同时加载时，账又怎么算？
-
-**图 8｜两个线程同时缺失 A 时账怎么算**
-
-![两个线程同时缺失 A 时账怎么算](/images/cpp20-resource-cache/diagram-08.svg)
-
-举个能算清楚的并发例子：预算 8，两个线程都请求 4 字节的 A，并先后完成登记。账上先从 0 到 4，再到 8。线程一先回来发布 A；线程二回来发现已经有 A，返回同一份已发布对象，并销毁自己的临时资源，账上从 8 回 4。**最终条目去重，不是加载去重。** 如果预算只有 4，第二个线程可能直接得到预算不足，并不会自动等第一个线程交付结果。为同一名字合并在途任务，是另一项设计，不是这段实现已有的能力。
-
-### 7.5 取消测试为什么要用两个闩锁？
-
-`test_cancel_in_flight` 用两个 `std::latch`（一次性同步闩锁）让时序可复现，不靠“睡一会儿，大概已经开始”。工作线程 A 进入加载器后，先用 `loading.count_down()` 通知主线程；然后在 `resume_loader.wait()` 等主线程放行。主线程因此能确定：**此时 A 没结束，但 4 字节已经记上了**。
-
-| 顺序 | 主线程和工作线程做什么 | 预算 |
-|---|---|---:|
-| ① | A 登记 4 字节，通知“已进入加载器”，停在等候点 | 4 |
-| ② | 主线程请求 B，得到 `budget_exhausted` | 4 |
-| ③ | 主线程调用 `request_stop()`，再放行 A | 4 |
-| ④ | A 的加载器看到停止请求，跳过填充；`get()` 返回取消 | 0 |
-| ⑤ | 主线程等工作线程结束，再请求 A，验证能成功 | 4 |
-
-工作线程是 `std::jthread`（joining thread，支持自动等候结束的线程对象）。测试显式调用 `join()`，即主线程等它结束再读取结果，避免检查到尚未写好的值。实际运行时，在最后一次停止检查通过之后才收到停止信号，当前请求仍可能返回成功；取消不是把发布过程倒回去。
-
-
-## 8. 在 Visual Studio 里选一项测试跟进去
-
-构建时选 **Debug（调试配置）**，启动项目选 `cache_tests`。看逻辑先别跑压力测试。监视 `used_bytes()`、句柄和 `lru_` 顺序，比在标准库内部逐行走更容易定位。`.sln` 是 Visual Studio solution（解决方案）文件，不是完整源码包；新环境建议由 CMake 从 `CMakeLists.txt` 重新生成。
-
-| 从哪项测试开始 | 断点放在哪 | 先预测什么 |
-|---|---|---|
-| `test_handle_lifetime` | `survivor.reset()` 前后 | 放掉外部句柄后，缓存仍持有 A；什么时候才从 4 降到 0？ |
-| `test_lru` | `find_locked()` 的 `splice`，以及 `lru_.erase(candidate)` | A → B → A → C，为什么删 B、不删 A？ |
-| `test_loader_failure` | `~Reservation()` | 加载器抛异常后，为何可以重试？ |
-| `test_cancel_in_flight` | 加载返回后那次停止检查 | 为何填过的字节不会被发布？ |
-| `test_concurrent_misses` | 发布前第二次 `find_locked()` | 两次加载如何得到同一份已发布结果？ |
-
-建议做一个小练习：在生命周期测试中复制一份 A 的句柄。释放第一份后申请 B，断言状态是 `budget_exhausted`；再释放第二份，重试并断言成功。最后想想，若用 `auto moved = std::move(second)` 替换复制，断言要不要改，应该观察哪一个变量？
-
-做性能比较时，`cache_bench` 使用模拟填充，不代表实际磁盘加载。每份 4 KiB（kibibyte，每 KiB 是 1024 字节），预算 256 KiB，所以账面最多容纳 **256 ÷ 4 = 64 份**。32 个名字的工作集装得下；256 个名字的工作集装不下，会更常触发淘汰。每个线程执行 20,000 次请求，4 线程就有 80,000 次，不能直接用两组总耗时当速度对比。
-
-看每秒完成量，也看 **p99（99th percentile，第 99 百分位）**：程序将延迟从小到大排序，用从零开始的下标 `(样本数 - 1) × 99 ÷ 100`（整数除法）取样本。还要分清 `loads`（调用了加载器）和最后留在缓存中的条目数；两次并发加载可能只发布一次。程序打印的最大字节数来自请求后的离散采样，不能当成对每个瞬间内存峰值的观测。**更多线程不必然更快**，但单次数据也不能证明是哪一把锁导致了延迟；先分开记录等待锁、加载和发布耗时，再定位。
-
-## 9. 总结：这笔空间什么时候能再用？
-
-回到开头的目标：固定预算内复用数据，而且不把仍在用的资源算成空闲。在第 7.1 节，如果调用方仍持有 A，这个缓存跳过 A，找其他可淘汰项；在这个只有 A 的 4 字节例子里，B 会失败。调用方放手之后，A 仍暂时留在缓存。等重试 B 触发淘汰，最后一份 A 的句柄释放，载荷先销毁，预约随后还账，B 才能把 4 字节登记到自己名下。
-
-| 回答哪个问题 | 看哪段代码 |
-|---|---|
-| 谁让 A 继续活着？ | `shared_ptr<const Resource>` |
-| 谁只是借读载荷？ | `bytes()` 返回的 `span<const std::byte>`，读者须保留一个活着的强句柄 |
-| 谁保证只还一次预算？ | 只可移动的 `Reservation` 和 `~Reservation()` |
-| 去哪查、先考虑淘汰谁？ | `index_` 查找，`lru_` 排序，扫描时跳过仍在用的条目 |
-| 为什么解锁后仍不会超预算？ | 锁内先检查并登记；解锁之后才加载 |
-| 为什么加载结束还要查一次？ | 防止同一个名字被并发发布两次 |
-
-进一步阅读：[C++ 标准草案：表达式类别](https://eel.is/c++draft/basic.lval)、[独占指针](https://eel.is/c++draft/unique.ptr)、[共享指针](https://eel.is/c++draft/util.smartptr.shared)、[弱指针](https://eel.is/c++draft/util.smartptr.weak)、[连续内存视图](https://eel.is/c++draft/views.span)、[转发和移动辅助函数](https://eel.is/c++draft/forward)、[停止令牌](https://eel.is/c++draft/thread.stoptoken)。
-
-### 源码下载
-
-[下载 C++20 资源缓存练习源码（ZIP 压缩包）](/downloads/cpp20-resource-cache-source.zip)
-
-解压后先看 `README.md`。压缩包包含 `resource_cache.hpp`、`CMakeLists.txt`、`cache_tests.cpp` 和 `cache_bench.cpp`，不包含 Visual Studio 生成目录或编译产物。用 CMake 重新生成解决方案即可。

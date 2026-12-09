@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 760 481"><title id="title">std::move(a) 之后，谁接手了？</title><desc id="desc">对比两个接受 unique_ptr 右值引用的函数。look 只观察，实参 a 仍指向对象。take 内用 std::move(p) 构造 mine，a 变空，mine 指向同一对象。</desc>
+<defs><marker id="head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L11 6L1 11Z" fill="#176751"/></marker><marker id="ochre" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#8c5418"/></marker></defs>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif"><rect width="760" height="481" rx="16" fill="#fbfaf5"/>
+<text x="29" y="42" text-anchor="start" font-size="27" font-weight="700" fill="#193c37">std::move(a) 之后，谁接手了？</text>
+<text x="30" y="81" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">两个函数都用右值引用形参 p。假设每个例子从同一个初态开始。</text>
+<path d="M28 101H732" fill="none" stroke="#bdccbf" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="135" text-anchor="start" font-size="23" font-weight="650" fill="#176751">① look(std::move(a))</text>
+<rect x="31" y="154" width="242" height="66" rx="11" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="152" y="194" text-anchor="middle" font-size="21" font-weight="550" fill="#193c37">a（别名 p）</text>
+<rect x="475" y="154" width="253" height="66" rx="11" fill="#fffefa" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="601.5" y="194" text-anchor="middle" font-size="20" font-weight="550" fill="#193c37">地址 α 的 int 对象</text>
+<path d="M274 187H470" fill="none" stroke="#176751" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
+<text x="326" y="178" text-anchor="start" font-size="19" font-weight="450" fill="#176751">仍然持有</text>
+<text x="30" y="252" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">look 只读数据，函数返回后 a 仍指向地址 α。</text>
+<path d="M28 273H732" fill="none" stroke="#bdccbf" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="307" text-anchor="start" font-size="22" font-weight="650" fill="#176751">② take 内执行 auto mine = std::move(p)</text>
+<rect x="31" y="332" width="157" height="66" rx="11" fill="#f8eed8" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="109.5" y="358" text-anchor="middle" font-size="20" font-weight="550" fill="#193c37">a 与 p</text>
+<text x="109.5" y="386" text-anchor="middle" font-size="19" font-weight="550" fill="#435f59">均观察到空值</text>
+<rect x="238" y="332" width="143" height="66" rx="11" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="309.5" y="372" text-anchor="middle" font-size="22" font-weight="550" fill="#176751">mine</text>
+<rect x="475" y="332" width="253" height="66" rx="11" fill="#fffefa" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="601.5" y="372" text-anchor="middle" font-size="20" font-weight="550" fill="#193c37">地址 α 的 int 对象</text>
+<path d="M383 365H469" fill="none" stroke="#176751" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
+<text x="30" y="435" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">mine 的移动构造接走所有权，int 对象留在原地址。</text>
+<text x="30" y="461" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">take 返回时，局部的 mine 析构，随后这个 int 的寿命结束。</text></g></svg>

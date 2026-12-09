@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 760 490"><title id="title">四字节预算里，B 什么时候能进来？</title><desc id="desc">五步显示 A 和 B 的预算变化。拿到 A 后，首次请求 B 失败。玩家重置 A 让它可淘汰，重试时先清理 A 再装入 B。</desc>
+<defs><marker id="head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L11 6L1 11Z" fill="#176751"/></marker><marker id="ochre" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#8c5418"/></marker></defs>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif"><rect width="760" height="490" rx="16" fill="#fbfaf5"/>
+<text x="29" y="42" text-anchor="start" font-size="27" font-weight="700" fill="#193c37">四字节预算里，B 什么时候能进来？</text>
+<text x="30" y="80" text-anchor="start" font-size="20" font-weight="450" fill="#435f59">假设每份资源 4 B，缓存的总预算也是 4 B。</text>
+<path d="M28 99H732" fill="none" stroke="#bdccbf" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="32" y="132" text-anchor="start" font-size="19" font-weight="650" fill="#435f59">操作</text>
+<text x="289" y="132" text-anchor="start" font-size="19" font-weight="650" fill="#435f59">此刻谁持有资源</text>
+<text x="586" y="132" text-anchor="start" font-size="19" font-weight="650" fill="#435f59">已用 / 上限</text>
+<rect x="29" y="150" width="702" height="48" rx="8" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="43" y="181" text-anchor="start" font-size="20" font-weight="550" fill="#193c37">取得 A</text>
+<text x="289" y="181" text-anchor="start" font-size="20" font-weight="450" fill="#193c37">缓存、玩家 → A</text>
+<text x="585" y="181" text-anchor="start" font-size="21" font-weight="650" fill="#193c37">4 / 4 B</text>
+<rect x="29" y="210" width="702" height="48" rx="8" fill="#f8eed8" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="43" y="241" text-anchor="start" font-size="20" font-weight="550" fill="#193c37">尝试取得 B</text>
+<text x="289" y="241" text-anchor="start" font-size="20" font-weight="450" fill="#193c37">A 正在使用，B 被拒绝</text>
+<text x="585" y="241" text-anchor="start" font-size="21" font-weight="650" fill="#193c37">4 / 4 B</text>
+<rect x="29" y="270" width="702" height="48" rx="8" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="43" y="301" text-anchor="start" font-size="20" font-weight="550" fill="#193c37">玩家 reset()</text>
+<text x="289" y="301" text-anchor="start" font-size="20" font-weight="450" fill="#193c37">仅缓存 → A，可淘汰</text>
+<text x="585" y="301" text-anchor="start" font-size="21" font-weight="650" fill="#193c37">4 / 4 B</text>
+<rect x="29" y="330" width="702" height="48" rx="8" fill="#fffefa" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="43" y="361" text-anchor="start" font-size="20" font-weight="550" fill="#193c37">重试 B，淘汰 A</text>
+<text x="289" y="361" text-anchor="start" font-size="20" font-weight="450" fill="#193c37">A 最后一份强引用释放</text>
+<text x="585" y="361" text-anchor="start" font-size="21" font-weight="650" fill="#193c37">0 / 4 B</text>
+<rect x="29" y="390" width="702" height="48" rx="8" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
+<text x="43" y="421" text-anchor="start" font-size="20" font-weight="550" fill="#193c37">完成加载 B</text>
+<text x="289" y="421" text-anchor="start" font-size="20" font-weight="450" fill="#193c37">缓存、玩家 → B</text>
+<text x="585" y="421" text-anchor="start" font-size="21" font-weight="650" fill="#193c37">4 / 4 B</text>
+<text x="30" y="470" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">玩家松手只使 A 可以被淘汰。预算归还发生在 A 实际销毁时。</text></g></svg>
