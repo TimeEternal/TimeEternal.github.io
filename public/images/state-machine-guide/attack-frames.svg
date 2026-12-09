@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 418" role="img" aria-labelledby="title desc" xml:lang="zh">
+<title id="title">把一刀摊开到五帧</title><desc id="desc">进入攻击时计时为零，第三帧累计二百毫秒，第四帧跨过三百毫秒造成首次伤害，第五帧没有重复扣血。第六帧低血量打断，在恢复移动后逃跑。</desc>
+<rect width="760" height="418" rx="16" fill="#f7f8f2"/>
+<g font-family="'Microsoft YaHei','PingFang SC',sans-serif" fill="#213934">
+<text x="28" y="41" font-weight="700" font-size="28">把一刀摊开到五帧</text>
+<text x="28" y="75" font-size="19">本例的每次 Step 最多转移一次。进入攻击时计时归零。</text>
+<path d="M30 97H730" stroke="#a9bbb0"/>
+<g font-size="19" font-weight="600" fill="#456359"><text x="34" y="128">帧</text><text x="126" y="128">状态与时间</text><text x="349" y="128">这一帧发生什么</text></g>
+<rect x="27" y="143" width="706" height="44" rx="7" fill="#e2eee4"/><rect x="27" y="238" width="706" height="44" rx="7" fill="#fae8c8"/><rect x="27" y="333" width="706" height="44" rx="7" fill="#e2eee4"/>
+<g font-size="20"><text x="37" y="172">第 2 帧</text><text x="126" y="172">攻击 · 0 ms</text><text x="349" y="172">从追击进入，停住移动</text>
+<text x="37" y="220">第 3 帧</text><text x="126" y="220">攻击 · 200 ms</text><text x="349" y="220">尚未到命中窗口，保持前摇</text>
+<text x="37" y="267">第 4 帧</text><text x="126" y="267">攻击 · 350 ms</text><text x="349" y="267">首次越过 300 ms，在范围内，命中一次</text>
+<text x="37" y="315">第 5 帧</text><text x="126" y="315">攻击 · 450 ms</text><text x="349" y="315">这一刀已经判过，命中次数仍为 1</text>
+<text x="37" y="362">第 6 帧</text><text x="126" y="362">转入逃跑</text><text x="349" y="362">先处理低血量，退出攻击并恢复移动</text></g>
+<text x="30" y="401" fill="#456359" font-size="18">浅绿为进入或退出，浅黄为真正进行命中判定的那一帧。</text></g></svg>

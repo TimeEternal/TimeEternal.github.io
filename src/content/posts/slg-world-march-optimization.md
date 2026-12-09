@@ -8,1043 +8,140 @@ category: 游戏开发
 draft: false
 ---
 
-# 大世界行军优化：从寻路算法到服务器架构的全面实践
+玩家从城门点一下林地。屏幕上只多了一支向前走的小队，后台却有四件事可能分别出问题：等了半秒才出现路线，部队经过已经关闭的关口，旁观者进场时看见两支相同的队伍，或者明明还没收到新包，模型就在第一个拐弯处停住了。它们都叫“行军卡了”，修的地方却各不相同。
 
-## 引言
+我们让 **3 号部队从城门 A 走到林地 D**，跟着它查一次。下文的坐标、秒数、人数和消息长度都是可替换的教学参数。先用小图把规则算对，再把同一组操作放进压测。
 
-把大世界行军拆成四段：找路线、推进权威状态、只把变化发给相关玩家、在客户端平滑表现。地图面积不能单独决定成本。大地图上的稀疏行军，和几百支部队围在同一处开战，造成的寻路尖峰、广播量和客户端压力不同。
+## 先画地图，再谈用哪种寻路
 
-| 先看到的症状 | 先测什么 | 对应章节 |
+示例用六边形格，位置写成两个整数 `(q, r)`。从 `(0,0)` 出发，六个邻居分别在 `(1,0)、(1,-1)、(0,-1)、(-1,0)、(-1,1)、(0,1)`。两个格子相邻只能说明中间有一条候选边。山脊挡住的边要去掉，关口要检查通行权，其余边才拿来寻路。
+
+我们的路网只开放 A–B、B–C、C–D、B–E、E–D 五条双向路。A、B、C、E 是平地，进入平地花 2 秒，进入 D 的林地花 4 秒。两条去 D 的路线都花 8 秒。假设搜索在同价时优先选 C，出发时就得到 A → B → C → D。**游戏想找“最快到达”，边的代价就记秒。** 把每格代价都写成 1，算出来的是最少步数；有慢地形时，两种目标会给出不同路线。
+
+![3 号部队的六边形路线和时间表，标出封路时的备选路与第 106 秒的位置](/images/slg-march-guide/route-clock.svg)
+
+**怎么把这张图交给 A\*？** 给每个候选格算两个数。`g` 是从城门沿已发现的路走到这里的最短已知耗时。`h` 是从这里走到终点至少还要花的时间。优先从队列里取 `g + h` 最小的格。如果从它经某条边去邻居更快，就更新邻居的 `g` 和前驱。下面是伪代码，队列可以有同一格的旧条目，取出时会跳过。
+
+~~~text
+best[A] = 0
+frontier.push(priority = h(A), cell = A, spent = 0)
+while frontier 还有条目:
+    u, spent = frontier.pop_lowest() 的格子与已花时间
+    if spent != best[u]: continue
+    if u == D: return 沿前驱从 D 回到 A，再逆序
+    for v in 当前通行规则允许从 u 进入的邻居:
+        next = spent + travel_seconds(u, v)
+        if next < best.get(v, 无穷大):
+            best[v] = next
+            parent[v] = u
+            frontier.push(priority = next + h(v), cell = v, spent = next)
+return 不可到达
+~~~
+
+怎么估 `h` 才能有把握？轴坐标补上第三轴 `s = -q-r`。两格在无阻挡六边形网上至少要走 `max(|Δq|, |Δr|, |Δs|)` 步。此图每一步至少 2 秒，所以取“最少步数 × 2 秒”。从 A `(0,0)` 到 D `(2,1)` 至少 3 步，估 6 秒，实际走 8 秒。只要每条边都只连相邻格且代价不少于这个下限，这个估计就不会高估。若增加瞬移门或更快的道路，先修改下界；拿不准时令 `h = 0`，在非负边权图上即按 Dijkstra 搜索，可用作正确性对照。[六边形距离公式](https://www.redblobgames.com/grids/hexagons/#distances) · [A* 的代价与前驱](https://www.redblobgames.com/pathfinding/a-star/introduction.html)
+
+### 一条路线很长，什么时候值得分层？
+
+先用普通 A* 记三项数：扩展了多少格、真实搜索耗时、进任务队列到开始搜索等了多久。同一条路在空服很快、团战时等很久，就要先拆开排队与运算。换了算法也未必能解决大量请求同时涌入的问题。
+
+当长途搜索反复经过同一批区域，可以把地图切成区块，只把能通行的边界出口留下作为门户。预先算好**同一块内门户之间**的路与代价，还要建好连接相邻块两侧门户的跨边界边。搜索时把起终点临时接入各自块的可达门户，在门户图上找路，再把每一段块内路径和边界过渡展开。若只细化头尾、把中途入口出口直接连线，线段可能穿山。将一整排入口近似为少数门户会影响最优性，验收时同时记录“路线耗时 / 同图 Dijkstra 最优耗时”和搜索速度。[HPA* 原论文](https://webdocs.cs.ualberta.ca/~jonathan/publications/ai_publications/jogd.pdf)
+
+| 可尝试的方法 | 先满足什么条件 | 需要留下什么对照 |
 |---|---|---|
-| 点击目标后迟迟不出发 | 请求排队时间、搜索节点数、长短路径耗时 | 第二部分：寻路 |
-| 拥挤区域掉线或移动频繁回弹 | 每次更新的订阅者数、重复推送、包量和校正频率 | 第三、四部分：同步与视野 |
-| 跨区时漏队伍、重影或收到重复消息 | 区域交接、进入与退出订阅的顺序、事件 ID | 第五部分：服务器架构 |
-| 网络正常但团战掉帧 | 同屏实体数、实例化、动画与渲染 CPU/GPU 时间 | 第六部分：客户端表现 |
-
-后文的地图与并发规模用于解释量级，代码是设计示意。项目内部实现不能从外部表现反推；没有对应公开资料的案例只作分析，不作为已证实的厂商架构。
-
----
-
-## 第一部分：大世界行军的核心挑战
-
-### 1.1 问题规模
-
-先看一组数据，感受一下 SLG 大世界面临的挑战：
-
-| 维度 | 数据规模 |
-|------|---------|
-| 地图大小 | 5000m × 5000m，250 万+ 连续六边形网格 |
-| 静态地图数据 | 约 70MB（纯障碍物和地形） |
-| 可见对象 | 超过 50 万个（资源点、建筑、NPC、部队） |
-| 同时在线 | 10000+ 玩家 |
-| 团战规模 | 千人同屏，万人观战 |
-| 行军单位 | 每玩家最多 5 支部队，皇城战可达 3000+ 部队 |
-
-### 1.2 核心挑战拆解
-
-```
-大世界行军系统面临的挑战
-├── 寻路挑战
-│   ├── 长距离寻路（跨州郡，路径长度可达数千格）
-│   ├── 动态阻挡（玩家主城、要塞、公会关系）
-│   ├── 高并发寻路请求（每秒数千次）
-│   └── 路径质量 vs 性能的平衡
-├── 网络同步挑战
-│   ├── 行军状态同步（位置、速度、方向）
-│   ├── 视野内海量对象同步
-│   ├── 带宽限制（移动网络）
-│   └── 延迟与卡顿处理
-├── 视野管理挑战
-│   ├── 视野内对象筛选
-│   ├── 流量洪峰（视野切换时）
-│   └── 优先级裁减
-└── 服务器架构挑战
-    ├── 单核无法承载
-    ├── 多线程/多进程拆分
-    └── 开发效率 vs 性能的平衡
-```
-
----
-
-## 第二部分：寻路系统的优化
-
-寻路是行军系统的核心。在 SLG 大世界中，寻路面临的挑战比传统游戏大得多。
-
-### 2.1 六边形网格 vs 正方形网格
-
-SLG 大世界通常采用六边形网格（Hex Grid），这是因为：
-
-**六边形网格的优势**：
-- 6 个方向等距移动（正方形网格对角线距离不一致）
-- 更自然的空间划分
-- 与 SLG 地格占用的玩法天然契合
-
-**但带来的挑战**：
-- A\* 等传统寻路算法的启发式函数需要调整
-- 六边形坐标系统更复杂（立方坐标 / 轴向坐标 / 偏移坐标）
-
-```
-六边形网格坐标系统（立方坐标）：
-
-           (0,-1,+1)  (+1,-1,0)
-               / \     / \
-              /   \   /   \
-    (-1,0,+1) \   / \   / (+1,0,-1)
-               \ /   \ /
-    (-1,+1,0) --+-- (0,0,0) --+-- (+1,+1,-1)
-               / \   / \
-    (0,+1,-1) \   / \   / (0,-1,+1)
-               \ /   \ /
-                +-----+
-```
-
-### 2.2 寻路架构：前端还是后端？
-
-这是 SLG 行军寻路最核心的架构决策。主要考虑因素：
-
-**方案一：纯前端寻路**
-
-```csharp
-// 客户端计算路径，发送给服务器校验
-public class ClientPathfinding
-{
-    List<HexCell> FindPath(HexCell start, HexCell end)
-    {
-        // 使用 A* 在客户端计算
-        var path = AStarPathfinding.Find(start, end);
-        // 发送路径给服务器
-        SendPathToServer(path);
-        return path;
-    }
-}
-```
-
-**问题**：
-- 远距离寻路需要完整地图数据，客户端内存压力大
-- 动态阻挡（其他玩家主城、公会关系）需要实时同步，数据量大
-- 客户端 CPU 和发热问题严重
-
-**方案二：纯后端寻路**
-
-```go
-// 服务器计算路径，返回给客户端
-func (s *PathfindingService) FindPath(req *PathRequest) (*PathResponse, error) {
-    // 服务器拥有完整静态+动态数据
-    path := s.engine.FindPath(req.Start, req.End, req.PlayerId)
-    return &PathResponse{Path: path}, nil
-}
-```
-
-**问题**：
-- 寻路是 CPU 密集型操作，高并发下服务器压力大
-- 复杂地形下长距离寻路 TPS 通常只有几百
-
-**方案三（推荐）：混合架构**
-
-实际项目中，往往采用混合方案：
-
-```
-前端寻路（短距离/预览）  +  后端寻路（长距离/权威）
-         │                        │
-         ▼                        ▼
-   客户端展示路径            服务器计算权威路径
-         │                        │
-         └────────┬───────────────┘
-                  ▼
-         路径校验 + 行军模拟
-```
-
-**关键设计**：
-
-1. **客户端预计算**：玩家点击目标时，客户端先用 A\* 快速预览路径（用于 UI 展示）
-2. **服务器权威计算**：确认行军后，服务器使用相同算法计算权威路径
-3. **路径校验**：服务器校验客户端路径是否合法（防止作弊）
-4. **行军模拟**：服务器按路径和时间戳模拟行军位置，客户端做插值表现
-
-### 2.3 长距离寻路优化：分层寻路（Hierarchical Pathfinding）
-
-对于跨州郡的长距离行军（路径可达数千格），直接使用 A\* 是不可行的。分层寻路是业界标准方案。
-
-**核心思想**：将地图抽象为多个层次
-
-```
-层次结构：
-
-Level 2 (大区域层): 州 → 郡 → 县
-    ┌───────┬───────┐
-    │ 州 A  │ 州 B  │
-    │   ────┼───    │
-    │ 州 C  │ 州 D  │
-    └───────┴───────┘
-
-Level 1 (关隘层): 区域之间的连接点
-    州A ──[关隘A]── 州B
-    州A ──[码头B]── 州C
-
-Level 0 (地格层): 精细的六边形网格
-    每个格子是一个节点
-```
-
-**算法流程**：
-
-```
-1. 高层抽象寻路（Level 2）
-   - 将起点和目标点映射到对应的大区域
-   - 在大区域图上用 A* 找到区域序列
-   - 得到：州A → 关隘X → 州B → 码头Y → 州C
-
-2. 中层关隘寻路（Level 1）
-   - 在每个区域内部，找到到达关隘的路径
-   - 区域入口 → 关隘 → 区域出口
-
-3. 低层精细寻路（Level 0）
-   - 仅在起点和终点所在的局部区域做精细寻路
-   - 起点 → 区域出口 （短距离）
-   - 区域入口 → 终点 （短距离）
-
-4. 路径拼接
-   - 将三段路径拼接为完整路径
-```
-
-**伪代码实现**：
-
-```python
-class HierarchicalPathfinder:
-    def __init__(self, map_data):
-        self.region_graph = self.build_region_graph()  # 大区域图
-        self.gateway_graph = self.build_gateway_graph()  # 关隘图
-        self.local_grid = map_data  # 精细网格
-
-    def find_path(self, start, end):
-        # Step 1: 高层抽象
-        start_region = self.get_region(start)
-        end_region = self.get_region(end)
-
-        if start_region == end_region:
-            # 同区域，直接精细寻路
-            return self.local_astar(start, end)
-
-        region_path = self.region_astar(start_region, end_region)
-
-        # Step 2: 拼接路径
-        full_path = []
-        current_pos = start
-
-        for i, region in enumerate(region_path):
-            if i == len(region_path) - 1:
-                # 最后一个区域，寻路到终点
-                entry = self.get_region_entry(region, region_path[i-1])
-                segment = self.local_astar(entry, end)
-            else:
-                # 找到去下一个区域的出口
-                exit_gateway = self.get_gateway(region, region_path[i+1])
-                segment = self.local_astar(current_pos, exit_gateway)
-                current_pos = exit_gateway
-
-            full_path.extend(segment)
-
-        return full_path
-```
-
-**性能对比**：
-
-| 方法 | 路径长度 | 搜索节点数 | 耗时 |
-|------|---------|-----------|------|
-| 直接 A\* | 2000 格 | ~500,000 | 2000ms |
-| 分层寻路 | 2000 格 | ~5,000 | 20ms |
-| **性能提升** | - | **100x** | **100x** |
-
-### 2.4 动态阻挡处理
-
-SLG 大世界的阻挡不是静态的——玩家的主城、要塞、联盟关系都会影响通行。
-
-**核心挑战**：
-- 阻挡是**动态变化**的（玩家建造/拆除建筑、公会关系变化）
-- 阻挡有**关联关系**（同公会可通行，敌对不可通行）
-- 阻挡变化后，已发出的行军需要**重新寻路**
-
-**解决方案：分离静态数据与动态数据**
-
-```go
-// 数据结构设计
-type MapData struct {
-    // 静态数据（不变，可以预加载到内存）
-    StaticObstacles  []HexCoord   // 山、水等永久障碍
-    GatewayGraph     *GatewayGraph // 关隘、码头等固定连接点
-
-    // 动态数据（频繁变化）
-    DynamicObstacles sync.Map     // 玩家建筑等动态阻挡
-    AllianceRelations map[int64]int64 // 公会关系
-}
-
-// 阻挡查询时合并静态和动态数据
-func (m *MapData) IsBlocked(coord HexCoord, playerID int64) bool {
-    // 静态阻挡
-    if m.StaticObstacles.Contains(coord) {
-        return true
-    }
-
-    // 动态阻挡 - 检查是否有玩家建筑
-    if building, ok := m.DynamicObstacles.Load(coord); ok {
-        b := building.(*Building)
-        // 同公会/联盟可通行
-        if m.AllianceRelations[playerID] == b.AllianceID {
-            return false
-        }
-        return true
-    }
-
-    return false
-}
-```
-
-**路径重算策略**：
-
-```
-行军途中遇到新建阻挡：
-┌──────────────────────────────────────────┐
-│  原路径: A ──→ B ──→ C ──→ D ──→ E      │
-│                     ↑                    │
-│              在此处出现新阻挡             │
-│                                          │
-│  处理策略：                               │
-│  1. 从当前位置到 C 的路径不变             │
-│  2. 从 C 开始重新寻路到终点 E             │
-│  3. 拼接新路径：A→B→C→F→G→E              │
-│  4. 通知客户端路径更新                    │
-└──────────────────────────────────────────┘
-```
-
-### 2.5 寻路算法选择：A\* vs JPS vs 预计算
-
-| 算法 | 适用场景 | 优点 | 缺点 |
-|------|---------|------|------|
-| **A\*** | 通用场景 | 保证最优，实现简单 | 大空间搜索慢 |
-| **JPS（Jump Point Search）** | 均匀网格，局部寻路 | 搜索节点少，速度快 | 仅适用于均匀代价网格 |
-| **预计算路径表** | 长距离行军 | O(1) 查询，极快 | 内存占用大，不支持动态阻挡 |
-| **双向 A\*** | 已知起点终点 | 搜索空间减半 | 需要两个方向都可达 |
-
-**实际项目中的组合策略**：
-
-```
-短距离寻路（< 100 格）: JPS / A*
-中距离寻路（100-500 格）: 双向 A*
-长距离寻路（> 500 格）: 分层寻路 + 预计算关键路径
-```
-
----
-
-## 第三部分：行军网络同步
-
-行军同步是 SLG 大世界中最复杂的网络问题之一。当玩家视野中有数百个行军单位同时移动时，如何高效同步？
-
-### 3.1 行军数据模型
-
-**设计原则**：行军本身是轻量的事件，不应与部队数据耦合。
-
-```go
-// 行军数据结构（服务器端）
-type MarchEvent struct {
-    MarchID     int64          // 行军唯一 ID
-    OwnerID     int64          // 所属玩家
-    ArmyID      int64          // 关联的部队 ID
-    Path        []HexCoord     // 完整路径（坐标序列）
-    StartTime   time.Time      // 出发时间戳
-    Speed       float64        // 行军速度（格/秒）
-    TargetType  MarchTargetType // 目标类型：攻击/采集/回城
-    TargetID    int64          // 目标 ID
-    CurrentPos  HexCoord       // 当前位置（服务器权威）
-    State       MarchState     // 行军/战斗/返回/完成
-}
-
-// 行军状态
-type MarchState int
-const (
-    MarchMoving   MarchState = iota // 正在行军
-    MarchFighting                    // 战斗中
-    MarchReturning                   // 返回中
-    MarchCompleted                   // 已完成
-)
-```
-
-**关键设计：行军与部队分离**
-
-```
-行军 (March)  ←→  部队 (Army)
-  轻量对象           重量对象
-  - 路径              - 英雄/士兵
-  - 时间戳            - 属性/装备
-  - 速度              - 技能
-  - 状态              - 战斗数据
-
-到达目的地后，March 对象被删除
-Army 对象进入战斗/采集状态
-```
-
-### 3.2 位置同步：服务器权威 + 客户端预测
-
-SLG 行军对实时性要求不如 FPS/MOBA 那么高，但仍需要流畅的视觉表现。
-
-**方案：时间戳驱动的线性插值**
-
-```
-服务器端逻辑：
-┌─────────────────────────────────────────────────────┐
-│ 1. 行军开始时，服务器计算完整路径和时间表           │
-│    Path: [A, B, C, D, E, F]                        │
-│    Timeline:                                        │
-│      t=0s    到达 A (起点)                          │
-│      t=5s    到达 B                                │
-│      t=12s   到达 C                                │
-│      t=18s   到达 D                                │
-│      t=25s   到达 E                                │
-│      t=30s   到达 F (终点)                          │
-│                                                     │
-│ 2. 服务器只同步：                                    │
-│    - 当前路径段索引                                 │
-│    - 段内进度 (0.0 ~ 1.0)                           │
-│    - 行军速度                                        │
-│                                                     │
-│ 3. 客户端根据时间戳推算当前位置：                    │
-│    currentPos = lerp(path[i], path[i+1], progress)  │
-└─────────────────────────────────────────────────────┘
-```
-
-**客户端插值实现**：
-
-```csharp
-public class MarchVisualizer : MonoBehaviour
-{
-    private MarchData marchData;
-    private float lastSyncTime;
-
-    // 服务器同步的数据
-    public void OnServerSync(int segmentIndex, float segmentProgress, long serverTimestamp)
-    {
-        marchData.ServerSegmentIndex = segmentIndex;
-        marchData.ServerSegmentProgress = segmentProgress;
-        marchData.ServerTimestamp = serverTimestamp;
-        lastSyncTime = Time.time;
-    }
-
-    // 客户端每帧插值
-    void Update()
-    {
-        // 根据服务器时间戳推算当前应该在哪
-        float elapsedSinceSync = Time.time - lastSyncTime;
-        float predictedProgress = marchData.ServerSegmentProgress
-            + (elapsedSinceSync * marchData.Speed / marchData.SegmentLength);
-
-        // 平滑插值到预测位置
-        int currentSegment = marchData.ServerSegmentIndex;
-        Vector3 targetPos = Vector3.Lerp(
-            marchData.Path[currentSegment],
-            marchData.Path[currentSegment + 1],
-            Mathf.Clamp01(predictedProgress)
-        );
-
-        // 平滑移动
-        transform.position = Vector3.Lerp(
-            transform.position,
-            targetPos,
-            Time.deltaTime * 10f  // 平滑系数
-        );
-    }
-}
-```
-
-### 3.3 同步频率优化
-
-**不要每帧同步！** 行军的同步频率应该根据实际需求动态调整：
-
-```go
-// 自适应同步频率
-type SyncStrategy struct {
-    BaseInterval    time.Duration  // 基础同步间隔（如 2 秒）
-    MinInterval     time.Duration  // 最小同步间隔（如 0.5 秒）
-    MaxInterval     time.Duration  // 最大同步间隔（如 5 秒）
-}
-
-func (s *SyncStrategy) GetSyncInterval(distance float64, isInView bool) time.Duration {
-    if !isInView {
-        // 不在视野内，降低同步频率
-        return s.MaxInterval
-    }
-
-    if distance < 100 {
-        // 近距离，提高同步频率
-        return s.MinInterval
-    }
-
-    // 距离越远，同步频率越低
-    return s.BaseInterval * time.Duration(distance/100)
-}
-```
-
-**同步数据最小化**：
-
-```
-传统同步方式（每个部队每 2 秒）：
-  FullSync: { marchId, path, speed, position, state, armyData, ... }
-  大小: ~500 bytes/次
-  1000 个部队: 500KB/次 × 30次/分钟 = 15MB/分钟
-
-优化后同步方式：
-  DeltaSync: { marchId, segmentIndex, progress }
-  大小: ~20 bytes/次
-  1000 个部队: 20KB/次 × 30次/分钟 = 600KB/分钟
-
-带宽节省: 96%
-```
-
----
-
-## 第四部分：视野管理优化
-
-视野管理是 SLG 大世界流量优化的核心。当玩家视野中有上千个对象时，不可能全部同步。
-
-### 4.1 传统九宫格的问题
-
-```
-传统九宫格视野管理：
-
-┌───┬───┬───┐
-│ 1 │ 2 │ 3 │   玩家在中心格子 5
-├───┼───┼───┤   同步格子 1-9 内的所有对象
-│ 4 │ 5 │ 6 │
-├───┼───┼───┤   问题1: 玩家跨越格子时出现流量洪峰
-│ 7 │ 8 │ 9 │   问题2: 至少 60% 的同步对象玩家看不到
-└───┴───┴───┘
-```
-
-**流量洪峰问题**：
-
-```
-玩家从 A 移动到 B：
-
-A 的九宫格: [1,2,3,4,5,6,7,8,9]
-B 的九宫格: [3,6,9,10,11,12,13,14,15]
-
-退出视野: 格子 1,2,4,5,7,8  (6个格子)
-进入视野: 格子 10,11,12,13,14,15 (6个格子)
-
-瞬间需要处理 12 个格子的对象变化！
-→ 可能导致客户端卡顿甚至卡死
-```
-
-### 4.2 精确视野裁减
-
-《重返帝国》的解决方案：**基于真实视锥体的精确裁减**
-
-```
-精确视野裁减流程：
-
-1. 客户端上报真实梯形视野范围
-        ┌─────────────┐
-       /│             │\
-      / │   可见区域   │ \
-     /  │   (梯形)    │  \
-    └───┴─────────────┴───┘
-
-2. 服务器用梯形范围初筛格子
-   - 计算梯形内包含哪些格子
-   - 这些格子内的对象 = 潜在可见对象
-
-3. 精确匹配
-   - 对每个潜在对象，检查是否在梯形内
-   - 仅同步真正可见的对象
-
-效果：
-- 流量浪费从 60% 降至接近 0%
-- 所有同步对象都是客户端可见的
-```
-
-### 4.3 优先级队列裁减
-
-即使做了精确裁减，大规模团战时视野内仍有大量对象。需要进一步裁减。
-
-```go
-// 优先级裁减系统
-type PriorityCulling struct {
-    MaxObjects int  // 客户端上报的最大承载对象数
-}
-
-type ObjectPriority int
-const (
-    PriorityCritical  ObjectPriority = 0  // 自身部队、当前目标
-    PriorityHigh      ObjectPriority = 1  // 友军、附近敌军
-    PriorityMedium    ObjectPriority = 2  // 视野内其他部队
-    PriorityLow       ObjectPriority = 3  // 资源点、装饰物
-    PriorityNone      ObjectPriority = 4  // 可裁剪
-)
-
-func (c *PriorityCulling) Cull(objects []*WorldObject, playerID int64) []*WorldObject {
-    // 1. 计算每个对象的优先级
-    for _, obj := range objects {
-        obj.Priority = c.calculatePriority(obj, playerID)
-    }
-
-    // 2. 按优先级排序
-    sort.Slice(objects, func(i, j int) bool {
-        return objects[i].Priority < objects[j].Priority
-    })
-
-    // 3. 裁减超出上限的对象
-    if len(objects) > c.MaxObjects {
-        return objects[:c.MaxObjects]
-    }
-    return objects
-}
-
-func (c *PriorityCulling) calculatePriority(obj *WorldObject, playerID int64) ObjectPriority {
-    if obj.OwnerID == playerID {
-        return PriorityCritical  // 自己的部队
-    }
-    if obj.TargetID == playerID {
-        return PriorityCritical  // 正在攻击自己的部队
-    }
-    if c.isAllianceMember(obj.OwnerID, playerID) {
-        return PriorityHigh  // 友军
-    }
-    if c.isNearby(obj, playerID, 50) {
-        return PriorityHigh  // 附近敌军
-    }
-    if obj.Type == ObjectTypeArmy {
-        return PriorityMedium
-    }
-    return PriorityLow
-}
-```
-
-### 4.4 无极缩放中的数据分层（LOD 同步）
-
-《重返帝国》支持无极缩放，玩家可以从地表层（微操）缩放到国家层（战略）。不同层级需要的对象数据不同。
-
-```
-无极缩放层级：
-
-Layer 1 (地表层) ──── 完整数据
-  ├── 部队位置、兵力、英雄详情
-  ├── 战斗动画、技能特效
-  └── 精确坐标
-
-Layer 2 (战场层) ──── 中等数据
-  ├── 部队位置、兵力摘要
-  └── 战斗状态
-
-Layer 3 (国家层) ──── 核心数据
-  ├── 部队位置（概略）
-  └── 归属信息
-```
-
-**标签化属性同步**：
-
-```go
-// 属性定义时打标签
-type ArmyAttributes struct {
-    // +layer1 +layer2 +layer3
-    Position    HexCoord   `sync:"layer1,layer2,layer3"`
-
-    // +layer1 +layer2
-    TroopCount  int32      `sync:"layer1,layer2"`
-
-    // +layer1
-    HeroDetails *HeroData  `sync:"layer1"`
-
-    // +layer1
-    SkillEffects []*Effect `sync:"layer1"`
-}
-
-// 根据当前缩放层级，只同步对应标签的属性
-func (s *SyncManager) SyncArmy(army *Army, viewerLayer int) {
-    tags := getLayerTags(viewerLayer)
-    delta := s.collectDirty(army, tags)  // 只收集对应标签的脏数据
-    s.sendToClient(viewerID, delta)
-}
-```
-
-**关键优化：层级切换时不重复同步**
-
-```
-玩家从 Layer 3 缩放到 Layer 2：
-  ❌ 错误做法：同步 Layer 2 的完整数据
-  ✅ 正确做法：仅同步 Layer 2 特有的数据（客户端已有 Layer 3 数据）
-
-  客户端数据合并：
-  Layer3 已有数据 + Layer2 特有增量 = Layer2 完整数据
-  完全不重复同步！
-```
-
----
-
-## 第五部分：服务器架构优化
-
-大世界行军的性能压力最终落在服务器端。合理的架构设计是性能的基础。
-
-### 5.1 两种架构方案对比
-
-| 方案 | 描述 | 优点 | 缺点 |
-|------|------|------|------|
-| **Zoning（空间分区）** | 将地图按空间划分为多个区域，分别调度 | 理论上支持无限大地图 | 全异步编程，开发成本高 |
-| **Offloading（功能拆分）** | 将独立功能拆分到独立线程 | 实现简单，开发效率高 | 承载有上限 |
-
-**《重返帝国》的选择：Offloading**
-
-在综合考虑开发效率和成本后，选择了 Offloading 方案。
-
-### 5.2 线程拆分
-
-```
-大地图线程拆分架构：
-
-┌────────────────────────────────────────────┐
-│                  主线程                      │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │ 请求处理  │  │ 定时器   │  │ 状态管理  │  │
-│  └──────────┘  └──────────┘  └──────────┘  │
-└────────────────────────────────────────────┘
-         │              │              │
-         ▼              ▼              ▼
-┌─────────────┐ ┌─────────────┐ ┌─────────────┐
-│  视野线程    │ │  寻路线程    │ │  并行定时器  │
-│  (×1)       │ │  (×4)       │ │  (×N)       │
-│             │ │             │ │             │
-│ - 视野裁减  │ │ - 路径计算  │ │ - 战斗计算  │
-│ - 优先级排序│ │ - 路径校验  │ │ - AI 逻辑   │
-│ - 事件裁剪  │ │ - 路径重算  │ │ - 结构化并发 │
-└─────────────┘ └─────────────┘ └─────────────┘
-```
-
-**视野线程**：
-- 将视野管理从主线程拆分出来
-- 做精确视野裁减、优先级队列裁减、技能事件裁减
-- 拆分后不再受性能瓶颈限制，可以做到更精细的视野控制
-
-**寻路线程**：
-- 4 个独立寻路线程并行处理寻路请求
-- 所有寻路请求异步化
-- 不再需要牺牲寻路品质来换取性能
-
-### 5.3 结构化并发
-
-对于与大地图逻辑强耦合的模块（战斗、AI），无法拆分成独立线程，但可以通过**结构化并发**来利用多核：
-
-```go
-// 结构化并发 - 并行定时器
-type ParallelTimer struct {
-    Name     string
-    Tasks    []func()  // 并行阶段的任务
-    Finalize func()    // 串行收尾
-}
-
-func (pt *ParallelTimer) Execute() {
-    // 阶段 1: 并行执行
-    var wg sync.WaitGroup
-    for _, task := range pt.Tasks {
-        wg.Add(1)
-        go func(t func()) {
-            defer wg.Done()
-            t()
-        }(task)
-    }
-    wg.Wait()
-
-    // 阶段 2: 串行收尾
-    pt.Finalize()
-}
-
-// 使用示例：战斗结算
-var battleTimer = ParallelTimer{
-    Name: "BattleSettlement",
-    Tasks: []func(){
-        func() { processPlayerABattles() },  // 并行
-        func() { processPlayerBBattles() },  // 并行
-        func() { processPlayerCBattles() },  // 并行
-    },
-    Finalize: func() {
-        // 串行合并战斗结果
-        mergeBattleResults()
-        notifyClients()
-    },
-}
-```
-
-**关键设计原则**：
-- 并行阶段的任务之间**无资源竞争**
-- 开发者只需保证单个处理函数内的线程安全
-- 多线程范围被限定在单个处理函数内
-
-### 5.4 行军数据的 Block 管理
-
-一种经典的 SLG 行军数据管理方案——基于 Block 的数据组织：
-
-```go
-// 将地图划分为 Block
-type BlockCoord struct {
-    X, Y int32
-}
-
-type BlockManager struct {
-    // 三个核心映射
-    Player2Blocks  map[int64]map[BlockCoord]bool  // 玩家 → 视口覆盖的 Block
-    Block2Players  map[BlockCoord]map[int64]bool  // Block → 关注该 Block 的玩家
-    Block2Events   map[BlockCoord][]*MarchEvent   // Block → 该 Block 上的行军事件
-}
-
-// 示例假定索引在同一逻辑线程维护；并发写入时由调用方同步。
-func (bm *BlockManager) RegisterMarch(march *MarchEvent) {
-    if bm.Block2Events == nil {
-        bm.Block2Events = make(map[BlockCoord][]*MarchEvent)
-    }
-    seen := make(map[BlockCoord]bool)
-    for _, coord := range march.Path {
-        block := bm.coordToBlock(coord)
-        if seen[block] {
-            continue
-        }
-        seen[block] = true
-        bm.Block2Events[block] = append(bm.Block2Events[block], march)
-    }
-}
-
-func (bm *BlockManager) OnPlayerViewChange(playerID int64, newBlocks []BlockCoord) {
-    if bm.Player2Blocks == nil {
-        bm.Player2Blocks = make(map[int64]map[BlockCoord]bool)
-    }
-    if bm.Block2Players == nil {
-        bm.Block2Players = make(map[BlockCoord]map[int64]bool)
-    }
-
-    oldBlocks := bm.Player2Blocks[playerID]
-    nextBlocks := make(map[BlockCoord]bool, len(newBlocks))
-    for _, block := range newBlocks {
-        nextBlocks[block] = true
-    }
-
-    for block := range oldBlocks {
-        if !nextBlocks[block] {
-            delete(bm.Block2Players[block], playerID)
-            if len(bm.Block2Players[block]) == 0 {
-                delete(bm.Block2Players, block)
-            }
-        }
-    }
-
-    seen := make(map[*MarchEvent]bool)
-    var enteredEvents []*MarchEvent
-    for block := range nextBlocks {
-        if oldBlocks[block] {
-            continue
-        }
-        if bm.Block2Players[block] == nil {
-            bm.Block2Players[block] = make(map[int64]bool)
-        }
-        bm.Block2Players[block][playerID] = true
-        for _, march := range bm.Block2Events[block] {
-            if !seen[march] {
-                seen[march] = true
-                enteredEvents = append(enteredEvents, march)
-            }
-        }
-    }
-    bm.Player2Blocks[playerID] = nextBlocks
-    if len(enteredEvents) > 0 {
-        bm.pushEvents(playerID, enteredEvents)
-    }
-}
-```
-
-示例按共享事件指针合并**本次**进入多个 Block 的推送；生产环境用稳定的行军 ID 做幂等更新，并补齐结束销毁、改道时移除旧索引及可见性处理。至少覆盖首次订阅、重复 Block、从 A+B 切到 B+C，以及一条行军在同一 Block 含多个路径点四种用例。
-
-**优势**：
-- 行军数据与静态地图数据分离，轻量化
-- 基于 Block 的增量同步，避免全量推送
-- 支持多视口（玩家可以同时关注多个区域）
-
----
-
-## 第六部分：客户端表现优化
-
-### 6.1 行军动画的 LOD 策略
-
-```csharp
-public enum MarchLODLevel
-{
-    High,    // 近距离：完整模型 + 动画
-    Medium,  // 中距离：简化模型 + 简化动画
-    Low,     // 远距离：图标 + 行军线
-    Culled   // 视野外：不渲染
-}
-
-public class MarchLODManager : MonoBehaviour
-{
-    public float HighDistance = 50f;
-    public float MediumDistance = 200f;
-    public float LowDistance = 500f;
-
-    void Update()
-    {
-        foreach (var march in activeMarches)
-        {
-            float distance = Vector3.Distance(Camera.main.transform.position, march.Position);
-            MarchLODLevel level = CalculateLOD(distance);
-
-            switch (level)
-            {
-                case MarchLODLevel.High:
-                    march.ShowFullModel();
-                    march.ShowDetailedAnimation();
-                    break;
-                case MarchLODLevel.Medium:
-                    march.ShowSimplifiedModel();
-                    march.ShowBasicAnimation();
-                    break;
-                case MarchLODLevel.Low:
-                    march.ShowIcon();
-                    march.ShowMarchLine();
-                    break;
-                case MarchLODLevel.Culled:
-                    march.Hide();
-                    break;
-            }
-        }
-    }
-}
-```
-
-### 6.2 对象池
-
-行军对象频繁创建和销毁，必须使用对象池：
-
-```csharp
-public class MarchObjectPool : MonoBehaviour
-{
-    private Queue<MarchVisual> pool = new Queue<MarchVisual>();
-    private MarchVisual prefab;
-
-    public MarchVisual Get()
-    {
-        MarchVisual obj;
-        if (pool.Count > 0)
-        {
-            obj = pool.Dequeue();
-            obj.gameObject.SetActive(true);
-        }
-        else
-        {
-            obj = Instantiate(prefab);
-        }
-        return obj;
-    }
-
-    public void Return(MarchVisual obj)
-    {
-        obj.gameObject.SetActive(false);
-        obj.Reset();
-        pool.Enqueue(obj);
-    }
-}
-```
-
-### 6.3 行军线渲染优化
-
-大量行军线同时渲染对 GPU 压力很大。优化策略：
-
-```
-行军线渲染优化：
-
-1. 合并绘制：将多条行军线合并为一次 Draw Call
-   - 使用 LineRenderer 的 GPU Instancing
-   - 或使用自定义 Shader + ComputeBuffer
-
-2. 距离裁剪：超过一定距离不渲染行军线
-   - 近距离（< 100m）：显示完整行军线
-   - 中距离（100-500m）：只显示已走过的线段
-   - 远距离（> 500m）：不显示行军线
-
-3. 简化路径点：远距离时减少行军线的顶点数
-   - 原始路径可能有 1000 个点
-   - 远距离时简化为 20 个点即可
-```
-
----
-
-## 第七部分：各游戏的行军系统特点对比
-
-### 7.1 无尽冬日（Whiteout Survival）
-
-- **冰雪主题大世界**：寒冰地形影响行军速度
-- **联盟协同**：行军路线可以经过盟友领地加速
-- **资源采集**：行军到资源点采集，采集完成后自动返回
-- **野兽狩猎**：行军到野兽位置进行战斗
-
-### 7.2 Dark Survival
-
-- **黑暗生存主题**：视野受限，行军需要探索
-- **夜战机制**：夜间行军有特殊规则
-- **资源争夺**：多个玩家同时行军到同一资源点时的冲突处理
-
-### 7.3 重返帝国
-
-- **自由行军**：玩家可以任意拖动部队，不需要走格子
-- **持续战斗**：战斗在大地图上实时计算，可以随时撤退
-- **无极缩放**：支持从地表层到国家层的无缝缩放
-- **千人同屏**：皇城战 3000+ 部队同时在场
-
-| 特性 | 无尽冬日 | Dark Survival | 重返帝国 |
-|------|---------|---------------|---------|
-| 网格类型 | 六边形 | 六边形 | 连续自由移动 |
-| 行军方式 | 点击目标行军 | 点击目标行军 | 自由拖动行军 |
-| 战斗方式 | 回合/即时 | 回合/即时 | 实时持续战斗 |
-| 视野缩放 | 固定层级 | 固定层级 | 无极缩放 |
-| 团战规模 | 中 | 中 | 超大（千人同屏） |
-
----
-
-## 总结
-
-大世界行军系统看似简单，实则是 SLG 游戏中最复杂的系统之一。优化的核心思路可以总结为：
-
-1. **寻路层面**：分层寻路 + 预计算 + 动态阻挡增量更新，100x 性能提升
-2. **网络层面**：时间戳驱动插值 + 自适应同步频率 + delta 同步，96% 带宽节省
-3. **视野层面**：精确视锥裁减 + 优先级队列 + LOD 属性同步，60%+ 流量浪费消除
-4. **架构层面**：Offloading 线程拆分 + 结构化并发 + Block 数据管理
-
-**核心设计原则**：
-
-```
-┌──────────────────────────────────────────────┐
-│                                              │
-│  1. 只同步客户端需要的                          │
-│     - 精确视野裁减                            │
-│     - 优先级裁减                              │
-│     - LOD 属性同步                            │
-│                                              │
-│  2. 只同步变化的数据                            │
-│     - 字段级增量同步                          │
-│     - 行军位置用时间戳推算                      │
-│     - 技能事件裁剪                            │
-│                                              │
-│  3. 计算密集型任务异步化                         │
-│     - 寻路拆分为独立线程                       │
-│     - 视野管理拆分为独立线程                    │
-│     - 战斗/AI 使用结构化并发                    │
-│                                              │
-│  4. 客户端做表现，服务器做权威                    │
-│     - 客户端插值/预测                          │
-│     - 服务器校验/计算                          │
-│     - 路径一致，表现分离                        │
-│                                              │
-└──────────────────────────────────────────────┘
-```
-
----
-
-## 参考资料
-
-1. [天美干货分享：怎么解决大地图SLG的技术痛点？](https://news.qq.com/rain/a/20230228A09HJ700) —— IGDC 国际游戏开发者大会，《重返帝国》大地图基础架构负责人周元军分享
-2. [手游 SLG 寻路是如何实现的（一）](https://juejin.cn/post/7053647818971414541) —— 超大型地图寻路在服务器上的实现
-3. [开发笔记：SLG 地图](http://wudaijun.com/2015/11/erlang-server-design4-slg-map) —— 行军数据组织与 Block 管理
-4. [Unity 手游实战：从 0 开始 SLG](https://www.cnblogs.com/dyf214/p/13020605.html) —— 客户端技术选型
-5. [预运算地图寻路的一种方法](https://blog.codingnow.com/2021/01/path_map.html) —— 云风博客，分层寻路思路
-6. [SLG 游戏服务器开发手册：常用算法与数据结构](https://zhuanlan.zhihu.com/p/1941087140550283764) —— 六边形坐标、JPS 等
+| 普通 A* | 邻接、非负代价、启发下界都清楚 | 同一张图用 Dijkstra 校验可达性和总代价 |
+| 门户分层与预计算 | 跨区路径反复复用，门户和局部路能维护版本 | 冷启动、更新局部缓存的成本，以及绕路比例 |
+| 双向搜索 | 有可用的反向边及其真实正向代价 | 两前沿首次相遇只给候选路；按算法的下界停止，与单向最短路对照 |
+| 跳点搜索（JPS） | 原算法为特定规则的无向均匀代价方格网推导 | 六边格、地形权重、单行门改变邻居剪枝依据，应重新证明或改回常规搜索 |
+
+JPS 靠跳过对称路径省工作。把常规八方向方格的剪枝表抄进六边形代码，可能直接剪掉唯一的路。根据用例选算法即可，无须用“长于几百格”作为固定切换线。[JPS 原论文](https://users.cecs.anu.edu.au/~dharabor/data/papers/harabor-grastien-aaai11.pdf)
+
+### 玩家看见预览后，关口关了怎么办？
+
+点地时客户端可以用手里的地形快速画一条预览线。按下出发时发给服务器部队 ID、目标和命令 ID。服务器检查部队能否出征、目标规则、地形和阵营通行权，再按权威数据决定路线。重传同一命令要返回同一次处理结果。对耗时较长的搜索，工作线程拿一份可读快照；结果回到状态线程后，核对命令是否仍有效、起点是否已变，以及途经区域的通行条件是否仍成立，再发布。
+
+假设 3 号刚到 B，前方 C 封闭。由最后一个合法位置 B 搜到 D，得到 B → E → D，并从 B 的实际出发时刻重算后续到达时间。如果正在边上，玩法要先定好是否允许走完当前边，还是在合法边界停下。没找到替代道路，就发布停止或返回状态。玩家屏幕随后按新的路线版本更新。在已经封掉的 C 上启动重算，会凭空把部队送过关。
+
+## 服务器发给客户端的第一条消息
+
+部队本体保管兵力、英雄和装备。单次行军另有 `marchId`，记录这一次的命令、路线、出发时刻和状态。两支兵力相同的队伍可以走不同的路，同一支队伍返程也可以开启新的行程。战斗结算、目标占用、到达效果都由服务器推进；客户端可用同一份路线表画模型和倒计时。
+
+第一次进入视野，旁观者对 3 号一无所知，先收一条**基线**，也就是从零开始足够恢复当前画面的数据。本例路线版本为 7：
+
+~~~text
+marchId = 3，routeVersion = 7，state = moving
+路点     A(0,0)     B(1,0)     C(2,0)     D(2,1)
+到达时刻   100 s      102 s      104 s      108 s    // 同一服务器时钟
+~~~
+
+此后可以发加速、暂停、改道与结束等变更。比如进林前加速，消息应指出**从哪个权威位置、哪个时刻**开始生效，以及后续段的新时刻。只改客户端速度数值会让已经在路上的玩家和刚进视野的人看到不同位置。增量最好携带所依赖的旧版本及生成的新版本；命中相同版本的重复包只处理一次，缺少依赖就取新基线。首次进入、断线重连、重新进入视野，都能走同一个恢复入口。结束事件保留足够的序号或代际信息，防止迟到的旧包又把已经消失的队伍建出来。
+
+**为什么不每帧发位置？** 这套玩法已经知道未来每段如何走，没改道时两端都能算。用一笔流量账决定值得省哪部分。假设有 600 支行军，每支平均被 40 个连接订阅，每两秒向每位订阅者发一次 20 字节的进度载荷。一秒的逻辑载荷约为 `600 × 40 × 0.5 × 20 = 240,000` 字节。若每条都是 500 字节的完整状态，同样条件下是 6,000,000 字节/秒。这两笔都没计传输头、压缩、重传、首次基线和事件。想比较真正的方案，就固定镜头与输入回放，分别记编码后的基线、增量和连接实际出网量。旁观者快速拖动地图时，大头可能恰好是首次进入视野的基线。
+
+## 客户端收到消息晚了，模型此刻该画在哪？
+
+假设首条消息到达时，经时钟同步估出的服务器时刻已经是 106 秒。A 到 B 早已走完，B 到 C 也走完了。查找包住 106 的两个时刻 104 与 108，对应 C → D。段内进度为 `(106-104)/(108-104) = 0.5`。把两个格心转换成世界坐标，再取中点；若拿“收到消息以后经过几秒”作为整趟行军的起点，晚收 6 秒就会晚走 6 秒。
+
+~~~text
+sample(plan, serverTime):
+    若只有一个路点或 serverTime <= 第一个到达时刻: 返回第一个格心
+    若 serverTime >= 最后到达时刻: 返回最后一个格心
+    j = 第一个到达时刻严格大于 serverTime 的下标  // 二分查找
+    i = j - 1
+    t = (serverTime - arrival[i]) / (arrival[j] - arrival[i])
+    返回 world[i] + t * (world[j] - world[i])
+~~~
+
+建表时保证路点非空、段时长为正，合并重复的零时长点。暂停单独记录起点和暂停时间。处于某段等待也可以给两个相同位置配上不同的时刻。实际时钟用单调计时加上与服务器估计的偏移，定期根据往返样本修正；手机系统时间跳变不应让行军倒退。查询 104 应恰好返回 C，108 以后停在 D 的画面。即便画面已经到 D，也要等服务器发出到达或交战结果才能改变玩法状态。
+
+这里用的是**已知计划上的插值**。如果移动依赖持续碰撞或玩家临场输入，客户端只拿到已发生的两个位置快照，那是另一种条件：保存带服务器时刻的快照，选择稍早的渲染时刻，在包围它的两个采样之间插值，用少量表现延迟换取抗抖动能力。缓冲不足时要约定短时外推或停住的上限。切到新版本路线时可在短时内收敛小偏差，跨障碍、瞬移、战斗停止等语义则要服从权威事件。[Glenn Fiedler 对快照插值的时序图解](https://new.gafferongames.com/post/snapshot_interpolation/)
+
+## 谁会收到 3 号的消息？先问观察者
+
+AOI（Area of Interest，关注区域）回答每个连接此时需要哪些对象。地图区块是便宜的初筛：记下观察者订阅哪些块、每块有哪些观察者、每块有哪些行军 ID。初筛后再算视口与对象包围范围是否相交，以及玩家是否有权看到该对象。本方部队、当前交互目标等可能有独立的同步规则，远景可以只订阅聚合计数。客户端上报的视口不能越过战争迷雾或阵营权限。
+
+![视口从左加中移到中加右，部队 4 进入、3 保留、2 离开](/images/slg-march-guide/aoi-sets.svg)
+
+图里旧视口含 {2, 3}，新视口含 {3, 4}。对这位观察者，4 要建表现并收到基线，3 若没变就什么都不发，2 要撤掉表现。这里的“离开”只代表该连接失去可见性，别的连接仍可能看见它。算的是**对象 ID 的差集**。如果一条长路线跨了三个块，按“新进入的块”逐条发，会把已有路线又建一次。
+
+~~~text
+candidates = 合并新视口覆盖区块中的对象 ID
+desired = 通过能见度和玩法权限的候选 ID，加上规则允许的必要对象
+enter = desired 减 known      // 首次发基线
+leave = known 减 desired      // 可靠移出或在下次快照对齐
+stay  = desired 交 known      // 发对端已有基线之后的变化
+~~~
+
+`known` 描述具体连接已经建立的状态。若基线排队或尚未确认，就记录为“待建立”，不要把依赖它的增量当作已送达。采用可靠有序通道可以简化同一通道内的顺序；采用无序增量则要处理丢包、重复和基线恢复。快速缩放时给必要对象及退出事件预留预算，普通进入事件按优先级跨帧发送。排序的分数属于“连接与对象”这一对关系，同一个敌军在两位玩家眼里优先级可能相反。
+
+若订阅对象是部队模型，索引应随**当前占地**变化；若还要显示遥远的未来行军线，给路线做独立空间索引。改道时撤下旧线的区块登记，结束时移除全部索引。远景升级到近景时为新字段建立基线，已经撤销权限的数据也要清掉。这样可以分别回答“部队人在这里吗”和“路线有没有穿过这里”。
+
+## 多核与分区，先解决哪里排队
+
+| 拆法 | 拿什么去并行 | 回来时要检查什么 |
+|---|---|---|
+| 按功能拆计算 | 有界工作队列处理寻路、可见候选、编码等纯计算 | 输入版本、命令号、队列等待时间；提交由拥有该状态的一方串行完成 |
+| 按地图区分片 | 每片推进自己负责的行军，跨片只复制观察所需数据 | 权威拥有者、交接版本、到达/取消事件的幂等，以及热点是否全挤在同片 |
+
+第一种适合“算路占 CPU、主循环被拖慢”的场景。只读地图快照可以并行，但两场战斗如果都改同一座城的兵力，等到线程结束后一起合并，并不能自动消除冲突。应明确每个结果的写入对象与版本；在负责状态的线程按确定顺序检查、应用和提交。队伍已撤回时，尚在排队的寻路请求应该能取消或丢弃。
+
+第二种适合单一拥有者推进的状态量已经吃紧的情况。3 号从甲区走入乙区，交接包至少要带行军 ID、路线版本、当前有效时间与待处理事件。两侧用递增的拥有者代际或等价的单写者协议确认哪边有权结算。消息重发只能重试同一次交接。以“越界时撤退”和“交接后到达事件重复投递”为回归用例，观察视图可短时重叠，服务器只允许一次玩法效果。若所有队伍都在同一处城门，均匀分区本身无法摊平那个热点。
+
+## 最后一段成本在屏幕上
+
+服务器只发一条路线，客户端依然可能为其维护几十个成员模型、动画、血条、地面投影和一条动态线。固定摄像机和部队数，把**收包与建对象、队形采样、动画、HUD、行军线网格更新、GPU 透明绘制**分别采样。峰值若发生在进视野的一帧，就验证分帧创建和对象池；归还池时清旧订阅、旧行军 ID、特效和回调，新 ID 与位置设置好后再显示。若稳态更新更重，对象复用只会改善创建尖峰。
+
+拉远时可切成低频姿态更新、少成员或图标。进入与退出某级细节使用不同阈值，避免镜头在边界轻晃时不停切换。正式行军线和手指拖动的预览线可以单独更新。静止路线仅在路线或必要表现参数改变时重建，保留地形拐点与屏幕误差约束后再简化几何。画线方式是否能合批由网格、材质、实例数据、渲染管线等条件决定；用实际帧捕获查看提交数量与透明覆盖面积。
+
+## 怎样证明改动确实让玩家更快看见部队
+
+准备三段带固定随机种子的回放。① 一支部队走上图的路线，覆盖封门、改道和准点到达；② 重复提交多组长短混合路径，含同目标集中及不可达查询；③ 多名观察者聚在城门，再同步横移镜头。记录构建版本、地图/障碍快照、设备、并发量及网络条件。分别采冷启动与预热后的样本，每次只替换一项实现。
+
+| 要回答的问题 | 怎样取样 | 同时验证的结果 |
+|---|---|---|
+| 点击后为何迟迟没动？ | 客户端单调时钟量“点击→首帧显示权威路线”，服务器单独量排队、搜索、提交。用命令 ID 对齐，避免直接相减两台机器的原始时间 | 路线合法、总代价符合规则；分层方案报告路径代价偏差 |
+| 为什么进城会突发流量？ | 按连接与消息种类统计进入/退出数、批次、编码字节、实际发送量、基线恢复数 | 从 {2,3} 切到 {3,4} 只建 4、只移除 2；重连恢复相同视图 |
+| 部队是否仍在拐弯处停顿？ | 给相同录制消息引入固定延迟、抖动、乱序；记录画面相对当前计划的误差及每次路线校正 | 原路 `104→C，106→CD 中点，108→D`；旧版本到达不能覆盖新路线 |
+| 千队出现卡在哪一帧？ | 在同一真机同屏回放，分别记主线程、渲染线程、GPU 时间、分配和峰值，报告样本数、p50/p95/p99 | 低帧率下也能直接采到正确段，过期到达消息不会重复结算 |
+
+排队时间翻倍而扩展节点数不变，先看请求洪峰与工作线程饱和。出网下降而首次可见时间拉长，要查是否把必要对象也排进低优先级。只有当输入相同、玩法断言仍成立、玩家等待或画面成本的分布真的改善，才有理由把那项改动放进大地图。
+

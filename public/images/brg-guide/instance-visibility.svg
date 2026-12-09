@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="495" viewBox="0 0 780 495" role="img" aria-labelledby="title desc">
+  <title id="title">六块路标，两次可见性计算</title>
+  <desc id="desc">上方六个有固定编号的槽位保存不同颜色与矩阵。镜头向右移后，可见名单由零、二、五变为二、四。第二帧没有改动任何颜色或矩阵。</desc>
+  <rect width="780" height="495" rx="18" fill="#f6f7f1"/>
+  <g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#21352d">
+    <text x="34" y="49" font-size="28" font-weight="700">镜头移动，六份实例数据留在原处</text>
+    <text x="34" y="92" font-size="18">GraphicsBuffer 中的固定槽位</text>
+    <rect x="34" y="110" width="109" height="52" rx="9" fill="#993731"/><text x="89" y="145" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">0 号</text>
+    <rect x="154" y="110" width="109" height="52" rx="9" fill="#69439b"/><text x="209" y="145" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">1 号</text>
+    <rect x="274" y="110" width="109" height="52" rx="9" fill="#14766d"/><text x="329" y="145" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">2 号</text>
+    <rect x="394" y="110" width="109" height="52" rx="9" fill="#99752e"/><text x="449" y="145" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">3 号</text>
+    <rect x="514" y="110" width="109" height="52" rx="9" fill="#294d83"/><text x="569" y="145" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">4 号</text>
+    <rect x="634" y="110" width="109" height="52" rx="9" fill="#984572"/><text x="689" y="145" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">5 号</text>
+    <text x="34" y="197" font-size="17">槽位 i 对应第 i 份变换和颜色。两帧使用同一块缓冲。</text>
+    <rect x="34" y="224" width="712" height="92" rx="11" fill="#fff" stroke="#b9c9bf"/>
+    <rect x="34" y="330" width="712" height="92" rx="11" fill="#fff" stroke="#b9c9bf"/>
+    <text x="56" y="264" font-size="21" font-weight="700">第 1 帧</text>
+    <text x="56" y="294" font-size="16">镜头在左侧</text>
+    <text x="213" y="260" font-size="17">可见名单</text><text x="213" y="294" font-size="24" font-weight="700">[ 0, 2, 5 ]</text>
+    <text x="485" y="260" font-size="17">同一个网格、同一个材质</text><text x="485" y="294" font-size="22" font-weight="700">本次绘制 3 个实例</text>
+    <text x="56" y="370" font-size="21" font-weight="700">第 2 帧</text>
+    <text x="56" y="400" font-size="16">镜头向右移</text>
+    <text x="213" y="366" font-size="17">可见名单</text><text x="213" y="400" font-size="24" font-weight="700">[ 2, 4 ]</text>
+    <text x="485" y="366" font-size="17">同一个网格、同一个材质</text><text x="485" y="400" font-size="22" font-weight="700">本次绘制 2 个实例</text>
+    <text x="34" y="466" font-size="18">第 2 帧的第一个可见实例读取 2 号槽位，第二个读取 4 号槽位。</text>
+  </g>
+</svg>

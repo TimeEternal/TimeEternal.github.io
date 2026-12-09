@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 760 608">
+<title id="title">第三支部队的路线与时钟</title><desc id="desc">部队原路从 A 经 B、C 到 D。B 出发前若 C 封闭，可走 B、E、D。原路在一百零六秒时已走到 C 和 D 的中点。</desc>
+<style>text{font-family:"Microsoft YaHei","PingFang SC",sans-serif;fill:#19332f}.title{font-size:26px;font-weight:700}.small{font-size:17px}.label{font-size:20px;font-weight:700}.coord{font:15px monospace;fill:#48615c}.road{fill:none;stroke:#16705d;stroke-width:7;stroke-linejoin:round}.detour{fill:none;stroke:#a95820;stroke-width:5;stroke-dasharray:9 6}.node{fill:#fff;stroke:#16705d;stroke-width:4}</style>
+<rect width="760" height="608" rx="18" fill="#f5f5ed"/><text class="title" x="38" y="49">同一条路，要记两种量</text><text class="small" x="38" y="81">地图记录相邻格，时间表记录何时到达每个格心。</text>
+<rect x="32" y="105" width="696" height="230" rx="12" fill="#fffdf8"/>
+<path class="road" d="M113 183H389L458 282"/><path class="detour" d="M251 183L320 282H458"/>
+<g class="node"><circle cx="113" cy="183" r="10"/><circle cx="251" cy="183" r="10"/><circle cx="389" cy="183" r="10"/><circle cx="458" cy="282" r="10"/></g>
+<circle cx="320" cy="282" r="10" fill="#fff" stroke="#a95820" stroke-width="4"/>
+<g class="label"><text x="100" y="148">A</text><text x="241" y="148">B</text><text x="382" y="148">C</text><text x="309" y="321">E</text><text x="447" y="321">D</text></g>
+<g class="coord"><text x="85" y="217">(0,0)</text><text x="222" y="217">(1,0)</text><text x="405" y="167">(2,0)</text></g>
+<path class="road" d="M513 201h35"/><text class="small" x="559" y="207">原路 A–B–C–D</text>
+<path class="detour" d="M513 242h35"/><text class="small" x="559" y="248">封路后可经 E</text>
+<text class="label" x="38" y="382">原路 · 服务器时刻 / 秒</text>
+<path d="M92 454H658" fill="none" stroke="#66988a" stroke-width="5"/>
+<g class="node"><circle cx="92" cy="454" r="9"/><circle cx="234" cy="454" r="9"/><circle cx="375" cy="454" r="9"/><circle cx="658" cy="454" r="9"/></g>
+<g class="small" text-anchor="middle"><text x="92" y="425">A</text><text x="234" y="425">B</text><text x="375" y="425">C</text><text x="658" y="425">D</text><text x="92" y="492">100</text><text x="234" y="492">102</text><text x="375" y="492">104</text><text x="658" y="492">108</text></g>
+<path d="M516 431v46" stroke="#a95820" stroke-width="4"/><text x="516" y="510" class="label" text-anchor="middle">106</text>
+<rect x="32" y="536" width="696" height="48" rx="9" fill="#dfeee5"/><text class="small" x="51" y="567">106 秒落在 C → D 内。经过 2 秒，全段 4 秒，模型应当走到一半。</text>
+</svg>
