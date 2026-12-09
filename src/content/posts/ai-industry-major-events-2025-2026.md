@@ -10,13 +10,21 @@ draft: false
 
 <span id="2025-2026人工智能行业的十大重大突破与趋势"></span>
 
-# 2025 至 2026 年初 AI 行业回顾：从模型发布到产品落地
-
-> 本文是 2026 年 3 月的阶段性回顾，主要梳理 2025 年到 2026 年初的已公开信息。产品状态与使用范围以当时的公告为准。
+> 观察截止日为 2026 年 3 月 11 日。下文的“发布”指当时的事件。具体产品今天能否使用，请另看产品页。
 
 ## 引言
 
-把这一阶段的动态分成三条线，更容易看清变化：一是能力，模型开始往编程、搜索、视频和机器人延伸；二是交付，AI 逐渐进入现有产品，开放权重也给自托管提供了选项；三是基础设施，芯片与科研进展扩大了可尝试的范围，但仍需要按任务验证。
+有两份都值得读的编程研究。一份报告参与者完成任务快了 55.8%，另一份报告允许使用 AI 后参与者多花了 19% 的时间。如果你正考虑给团队配编程助手，该信哪份？先把研究里的工作摆到桌面上：从零写一个规定好的小程序，与维护自己已经写了多年的代码库，是两种不同的工作。下文第三节把这两个实验拆开看。
+
+读其余产业消息也可以先做同样的事。发布会告诉你某天开放了什么；实验告诉你在特定输入上测到了什么；采购或上线决策还需要你自己的任务、成本和验收记录。先按日期定位，再回到具体任务。
+
+| 日期 | 当时可以核对的事件 | 证据能回答的问题 |
+| --- | --- | --- |
+| 2025-03-12 | DeepMind 展示 Gemini Robotics | 模型能否把视觉、指令与机器人动作接起来？[研究团队演示](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/) |
+| 2025-08-05 | OpenAI 发布 gpt-oss 开放权重 | 开发者能否下载权重、选择运行位置？[发布与许可](https://openai.com/index/introducing-gpt-oss/) |
+| 2025-11-18 | Google 发布 Gemini 3，也宣布接入 Search 的 AI Mode | 同一个模型通过哪些产品入口到达读者？[模型发布](https://blog.google/products-and-platforms/products/gemini/gemini-3/) · [搜索公告](https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/) |
+| 2025-12-11 | OpenAI 发布 GPT-5.2 | 公告怎样区分模型、API 和聊天产品的可用范围？[发布说明](https://openai.com/index/introducing-gpt-5-2/) |
+| 2026-02-25 | NVIDIA 公布截至 1 月 25 日的季度财报 | 企业确认了哪段期间的收入？[财报原文](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2026) |
 
 <span id="一ai真正走向主流化"></span>
 
@@ -24,41 +32,51 @@ draft: false
 
 AI 的使用入口从独立聊天页面扩展到搜索、开发工具和办公产品。覆盖面扩大与持续使用是不同的问题。比较产品时，要分开看周活、月活、注册和付费；无法对齐口径的公开数字，不适合放在同一张排名表里。
 
+例如统计一个编辑器里的补全功能，100 人打开入口、60 人发起过请求、24 人下周仍使用，是三个数字。要算次周留存，还得明确分母选谁：若以这 60 名首周实际使用者为同一批人，24 ÷ 60 = 40%。这组数字是口径练习，不能拿来替任何产品估用户量。
+
 <span id="二大模型竞争白热化"></span>
 
 ## 二、模型能力与选型
 
 [GPT-5.2](https://openai.com/index/introducing-gpt-5-2/) 和 [Gemini 3](https://blog.google/products-and-platforms/products/gemini/gemini-3/) 是 2025 年末的两个代表。对开发者来说，除了推理能力，也要看模型能否处理自己的输入、满足延迟预算，以及在相同任务上需要多少次返工。
 
+假设你要让模型从两版发行说明里整理破坏性变更。固定相同的两份输入、允许使用的工具和输出格式，要求每条结论给出版本、原句位置和需要改的调用。事先写好三条标准答案，再放一项“文档没说”。只凭语气流畅很难看出差异；若模型把没公布的发布日期填成了具体某天，评审表上就多了一次可定位的错误。
+
 <span id="三ai编程革命全面爆发"></span>
 
 ## 三、AI 编程进入开发流程
 
-[GitHub 的一项受控实验](https://github.blog/news-insights/research/research-quantifying-github-copilots-impact-on-developer-productivity-and-happiness/)发现，使用 Copilot 的参与者完成指定编程任务用时更短。这个结果不能直接等同于团队项目提速；真实项目还要计入理解旧代码、评审、测试和修复的时间。
+2023 年发表的 Copilot 受控实验让开发者用 JavaScript 实现 HTTP 服务器。研究报告使用助手的一组完成指定任务快了 55.8%。这是后来讨论“AI 能否提效”时常引用的一条早期证据，要连同题目、工具和年份一起读。[研究论文及任务说明](https://arxiv.org/abs/2302.06590)
+
+2025 年 7 月，METR 报告了另一种实验。16 名经验丰富的开源开发者列出自己熟悉的仓库中的真实问题，共 246 项，包括修缺陷、加功能与重构。研究随机分配是否允许使用当时的 AI 工具，报告允许使用的一组平均用时增加 19%。这是对早期 2025 年工具和这批开发任务的测量。两篇论文的工具、参加者、工作内容和验收环境都不同，把两个百分比相减没有可解释的含义。[METR 实验设计与局限](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/)
+
+![两项编程研究分别测了什么任务、对照条件及结果](/images/ai-industry-revision/coding-studies.svg)
+
+**换成你自己的项目怎么测？** 比如团队常做两类工单：“给新数据结构补序列化”和“修一个跨帧状态错误”。先分开两类任务，再在每类里随机分配工具条件，按复杂度配平。计时从读题开始，到通过相同验收并达到可合并状态为止，同时记下评审返工和漏测。若写初稿节省 12 分钟、排查错误多花 18 分钟，这一单总耗时增加 6 分钟。两段都保留，才能决定是换工具、改验证流程，还是只在某一类工单上启用。
 
 <span id="四开源ai全球化浪潮"></span>
 
 ## 四、开放权重与本地部署
 
-[OpenAI 发布的 gpt-oss](https://openai.com/index/introducing-gpt-oss/) 以 Apache 2.0 许可开放模型权重，为本地部署提供了选择。比较类似发布时，要逐项看使用许可、权重是否可获取、推理框架和硬件要求；训练数据和流程是否公开，需要另外核对。
+[OpenAI 发布的 gpt-oss](https://openai.com/index/introducing-gpt-oss/) 以 Apache 2.0 许可开放模型权重，为本地部署提供了选择。比较类似发布时，要逐项看使用许可、权重是否可获取、推理框架和硬件要求；训练数据和流程是否公开，需要另外核对。公告给出的例子是 20b 可在 16 GB 内存设备运行，120b 可在单张 80 GB GPU 上运行。若你的任务是八个人同时查手册，先用**同一份权重与相同上下文长度**，分别跑一个请求和八个并发请求，记首次响应、每秒输出和峰值内存。单次能装下权重，只回答了部署的第一问。
 
 <span id="五具身智能机器人取得突破"></span>
 
 ## 五、模型开始参与机器人操作
 
-[Google DeepMind 发布 Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)，展示了让机器人理解环境并执行操作的模型方向。演示说明模型能在特定条件下完成任务；能否长期部署，还要观察故障恢复、安全边界和维护成本。
+[Google DeepMind 发布 Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)，展示了让机器人理解环境并执行操作的模型方向。演示说明模型能在特定条件下完成任务；能否长期部署，还要观察故障恢复、安全边界和维护成本。拿桌面整理做验收，可以让同一条“把积木放回盒子”指令分别遇到正常摆放、盒子移位和目标缺失。在人工可随时停止的测试环境里记录完成次数、人工接手和失败原因。只播成功的那一段，读者无从知道总共试过多少次。这里是测试设计示例。
 
 <span id="六ai搜索重构信息获取方式"></span>
 
 ## 六、搜索加入对话式回答
 
-[Google 把 Gemini 3 加入 Search 的 AI Mode](https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/)。带来源的回答更便于追问和核对，但阅读原始链接仍有价值，尤其是涉及日期、数字或条件的判断。
+[Google 把 Gemini 3 加入 Search 的 AI Mode](https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/)。带来源的回答更便于追问和核对，但阅读原始链接仍有价值，尤其是涉及日期、数字或条件的判断。读者若问“这个模型哪天能在我的账号使用”，要分别找到公告日期、开放地区、订阅档位和分批推送条件。来源只说“今天开始逐步开放”时，回答也应保留这个条件。
 
 <span id="七ai视频创作进入实用阶段"></span>
 
 ## 七、视频生成开始覆盖声音
 
-[OpenAI 发布 Sora 2](https://openai.com/index/sora-2/)，[Google 发布 Veo 3](https://blog.google/innovation-and-ai/technology/ai/io-2025-keynote/)，同期的产品展示开始覆盖画面与声音。制作流程是否因此更快，还要看镜头一致性、修改难度、素材权属和输出格式；单次演示无法回答这些问题。
+[OpenAI 发布 Sora 2](https://openai.com/index/sora-2/)，[Google 发布 Veo 3](https://blog.google/innovation-and-ai/technology/ai/io-2025-keynote/)，同期的产品展示开始覆盖画面与声音。制作流程是否因此更快，还要看镜头一致性、修改难度、素材权属和输出格式；单次演示无法回答这些问题。试做六秒钟的分镜：前三秒手把杯子放下，后三秒镜头拉远。验收时逐帧看杯柄的方位，听碰桌声能否对上接触时刻，再要求只改杯子的颜色。把重生成次数和人工剪辑时间一起记下来，就能判断这个环节在自己的管线里省了多少活。
 
 <span id="八量子计算展现可验证优势"></span>
 
@@ -70,7 +88,7 @@ AI 的使用入口从独立聊天页面扩展到搜索、开发工具和办公�
 
 ## 九、算力供给与实际部署成本
 
-[NVIDIA 的 2026 财年财报](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2026/)记录了当期的收入与平台发展。算力投入增加也不代表每个团队都能以同样成本获得资源。部署时更实用的指标是目标硬件能跑多大的工作负载、每次任务的耗时和成本。
+[NVIDIA 的 2026 财年财报](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2026/)记录了当期的收入与平台发展。该报告发表于 2026 年 2 月 25 日，第四季度截止于 1 月 25 日，披露当季公司总营收 681 亿美元。“2026 财年”是公司的财务口径，不能当作 2026 自然年全年。算力投入增加也不代表每个团队都能以同样成本获得资源。部署时更实用的指标是目标硬件能跑多大的工作负载、每次任务的耗时和成本。例如自托管服务一天 GPU 与运维的假设成本共 120 元，收到 1000 次请求，900 次通过验收。按请求数摊是 0.12 元，按成功任务摊约 0.133 元。若还有独立的人工复核成本，应进入分子。公式能帮助你决定收集哪些数；它不会从厂商营收推导出你能拿到的价格。
 
 <span id="十ai融入日常产品基础设施"></span>
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 454" width="760" height="454" role="img" aria-labelledby="title desc">
+<title id="title">同一句问题为什么有两个正确答案</title><desc id="desc">员工在五月和六月询问能够保留旧机的天数，五月有效的 I1 支持三天，六月生效的 I2 支持七天。</desc>
+<rect x="1" y="1" width="758" height="452" rx="17" fill="#f7f7ef" stroke="#cbd4c8"/>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" fill="#173e39"><text x="32" y="48" font-size="27" fill="#173e39" font-weight="700">同一句“旧机可以留几天”，要带上查询日期</text>
+<text x="32" y="84" font-size="18" fill="#173e39">输入一条员工问题，先检查权限，再按日期选有效版本。</text>
+<rect x="30" y="111" width="695" height="60" rx="9" fill="#e0eae2" stroke="none"/>
+<text x="54" y="149" font-size="20" fill="#173e39">主题 = 换机</text>
+<text x="318" y="149" font-size="20" fill="#173e39">读者角色 = 员工</text>
+<rect x="30" y="194" width="338" height="158" rx="9" fill="#fff" stroke="#c5d4ca"/>
+<rect x="384" y="194" width="341" height="158" rx="9" fill="#fff" stroke="#c5d4ca"/>
+<text x="53" y="232" font-size="20" fill="#366251" font-weight="700">5 月 1 日查询</text>
+<text x="53" y="273" font-size="19" fill="#173e39">可见且生效  →  I1</text>
+<text x="53" y="325" font-size="29" fill="#173e39" font-weight="700">可保留 3 天</text>
+<text x="407" y="232" font-size="20" fill="#366251" font-weight="700">6 月 1 日查询</text>
+<text x="407" y="273" font-size="19" fill="#173e39">新版今日生效  →  I2</text>
+<text x="407" y="325" font-size="29" fill="#173e39" font-weight="700">可保留 7 天</text>
+<text x="32" y="395" font-size="18" fill="#173e39">两次都引用原文。I1 在历史日期有效，I2 在生效后替代 I1。</text>
+<text x="32" y="425" font-size="17" fill="#466459">财务记录 F1 的角色范围不同，员工无法据此获得答案。</text></g></svg>

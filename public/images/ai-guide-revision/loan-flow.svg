@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 454" width="760" height="454" role="img" aria-labelledby="title desc">
+<title id="title">现在能借两台测试机吗</title><desc id="desc">从已认证会话取美术组，规则 R7 允许两台，快照 S14 显示可借两台并在二十秒前更新，因此按快照可借，尚未预留。</desc>
+<rect x="1" y="1" width="758" height="452" rx="17" fill="#f7f7ef" stroke="#cbd4c8"/>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" fill="#173e39"><text x="32" y="48" font-size="27" fill="#173e39" font-weight="700">“现在能借两台 M2 吗？”</text>
+<text x="32" y="84" font-size="18" fill="#173e39">已登录身份：美术组　　请求：M2 × 2　　查询时刻：14:00:00</text>
+<rect x="30" y="112" width="690" height="61" rx="9" fill="#e2e9da" stroke="none"/>
+<text x="51" y="151" font-size="20" fill="#173e39">① 制度 R7</text>
+<text x="227" y="151" font-size="20" fill="#173e39">美术组上限 2 台，申请数量符合</text>
+<rect x="30" y="192" width="690" height="61" rx="9" fill="#dcece9" stroke="none"/>
+<text x="51" y="231" font-size="20" fill="#173e39">② 库存 S14</text>
+<text x="227" y="231" font-size="20" fill="#173e39">可用 2 台，13:59:40 更新</text>
+<rect x="30" y="272" width="690" height="61" rx="9" fill="#eee7d9" stroke="none"/>
+<text x="51" y="311" font-size="20" fill="#173e39">③ 判断时效</text>
+<text x="227" y="311" font-size="20" fill="#173e39">快照年龄 20 秒，允许上限 60 秒</text>
+<rect x="30" y="352" width="690" height="69" rx="9" fill="#234c44" stroke="none"/>
+<text x="51" y="396" font-size="22" fill="#fff" font-weight="700">按当前快照可借 2 台。尚未预留设备。</text></g></svg>

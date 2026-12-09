@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500" width="760" height="500" role="img" aria-labelledby="title desc">
+<title id="title">同一份权重，1 条与 4 条会话的显存预算</title>
+<desc id="desc">70 亿参数以每个两字节存储，权重 14 GB，约 13.04 GiB。每条会话的 KV 缓存为 0.50 GiB。1 条会话已知部分约 13.54 GiB，4 条约 15.04 GiB。运行时与工作区额外占用尚待实测。</desc>
+<defs><pattern id="unknown" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(30)"><rect width="8" height="8" fill="#f3ede0"/><path d="M0 0v8" stroke="#bda778" stroke-width="3"/></pattern></defs>
+<rect x="1" y="1" width="758" height="498" rx="17" fill="#f7f7ef" stroke="#cbd4c8"/>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" fill="#193b36">
+<text x="30" y="46" font-size="26" font-weight="700">1 条与 4 条会话，共用一份模型权重</text>
+<text x="30" y="82" font-size="17">单设备、单份权重，每条会话缓存 4096 个 token，假设不共享前缀。</text>
+<rect x="31" y="108" width="18" height="18" rx="3" fill="#36695e"/>
+<text x="58" y="123" font-size="16">模型权重</text>
+<rect x="190" y="108" width="18" height="18" rx="3" fill="#3b66a3"/>
+<text x="217" y="123" font-size="16">每条会话的 K 与 V</text>
+<rect x="429" y="108" width="18" height="18" rx="3" fill="url(#unknown)" stroke="#a3977b"/>
+<text x="457" y="123" font-size="16">额外空间，待测</text>
+<text x="30" y="176" font-size="20" font-weight="700">1 条会话</text>
+<text x="226" y="176" font-size="17">13.04 + 0.50 ≈ 13.54 GiB（已知部分）</text>
+<rect x="31" y="192" width="417.3" height="30" fill="#36695e"/><rect x="448.3" y="192" width="16" height="30" fill="#3b66a3"/>
+<text x="30" y="264" font-size="20" font-weight="700">4 条会话</text>
+<text x="226" y="264" font-size="17">13.04 + 4 × 0.50 ≈ 15.04 GiB（已知部分）</text>
+<rect x="31" y="280" width="417.3" height="30" fill="#36695e"/>
+<g fill="#3b66a3" stroke="#f7f7ef" stroke-width="0.8"><rect x="448.3" y="280" width="16" height="30"/><rect x="464.3" y="280" width="16" height="30"/><rect x="480.3" y="280" width="16" height="30"/><rect x="496.3" y="280" width="16" height="30"/></g>
+<rect x="30" y="337" width="34" height="26" fill="url(#unknown)" stroke="#a3977b"/>
+<text x="76" y="358" font-size="17">两组都另需运行时、激活、临时工作区与分配器余量；大小需实测。</text>
+<path d="M30 388h697" stroke="#c0ccbf"/>
+<text x="30" y="421" font-size="17">权重 70 亿 × 2 字节 = 14 GB ≈ 13.04 GiB。</text>
+<text x="30" y="455" font-size="17">1 GB = 10⁹ 字节；1 GiB = 2³⁰ 字节；每条 KV 缓存 512 MiB = 0.50 GiB。</text>
+</g></svg>

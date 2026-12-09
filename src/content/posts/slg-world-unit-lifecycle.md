@@ -8,8 +8,6 @@ draft: false
 image: ""
 ---
 
-# SLG 大世界的单位生命周期：从 AOI 更新到短时复用
-
 镜头掠过一片战场时，客户端不仅要让新进入视野的单位出现，也要处理已在场单位的移动，以及离开视野的单位。如果把收包、创建画面、移除逻辑和销毁实例都塞进同一段代码，最忙的一帧往往恰好也是玩家正在拖镜头、最容易感受到卡顿的一帧。
 
 这篇文章先用一套最直接的实现说明单位如何进出视野，再拆三个问题：**动作有没有按依赖执行，离场为什么要等到销毁，刚离开的同一单位为什么值得保留实例。** 最后的设计保留业务顺序，把可延后的工作分给多帧，并给满足条件的单位留一次短时复用机会。
@@ -62,7 +60,7 @@ processDirectly(packet):
             recycleAttachedInstance(action.key)
 ```
 
-### 1.4 把 A 走过的路列出来
+### 1.3 把 A 走过的路列出来
 
 | 时刻 | 这次变化 | 直接实现做什么 | 玩家看到什么 |
 | --- | --- | --- | --- |
@@ -120,7 +118,9 @@ processDirectly(packet):
 
 ### 3.1 同包两阶段消费：先新增，再处理剩余动作
 
-设一个包为 P。记 A(P) 为包内所有新增，R(P) 为剔除新增后仍按原包位置排列的动作。处理规则可以写成：
+先查协议约定。下例假设一包里的新增是本次入场的基线，移动是基线之后的更新，打包时允许把两者分列；同一身份在该包内只有一次入场。若协议发的是严格时序日志，例如“移除旧 A → 新增同 ID 的新 A”，直接把所有新增搬到前面，就会在最后把新 A 删掉。那种协议应按原序消费，或明确用代际区分两次生命，使每个动作只作用于自己的那一代。
+
+在上述基线约定下，设一个包为 P。记 A(P) 为包内所有新增，R(P) 为剔除新增后仍按原包位置排列的动作。处理规则可以写成：
 
 ```text
 Apply(P) = 完成 A(P) → 按 R(P) 的原始相对顺序消费
@@ -139,15 +139,17 @@ Apply(P) = 完成 A(P) → 按 R(P) 的原始相对顺序消费
 ```text
 consumePacket(packet, budget):
     while packet.hasPendingAdds() and budget.canContinue():
-        applyAdd(packet.nextAdd())
+        applyAdd(packet.peekAdd())
         packet.advanceAddCursor()
+        budget.consumeOne()
 
     if packet.hasPendingAdds():
         return PAUSED
 
     while packet.hasPendingOthers() and budget.canContinue():
-        applyAction(packet.nextOtherInOriginalOrder())
+        applyAction(packet.peekOtherInOriginalOrder())
         packet.advanceOtherCursor()
+        budget.consumeOne()
 
     return PAUSED if packet.hasPendingOthers() else DONE
 ```
@@ -166,6 +168,18 @@ consumePacket(packet, budget):
 | 本包处理完毕 | 按实际调度规则推进 | 不能借这个规则假定不同包是否可交错 |
 
 逻辑接入和显示准备分开以后，还有一个读者常问的问题：**A 的模型没有出来，移动到哪儿去？** 更新的是 A 的有效逻辑状态，不需要先找到一个可见对象。模型随后准备好时，用当前有效状态呈现；“显示一定从第一个同步位置播起”不是由 AOI 顺序规则保证的。
+
+#### 3.1.2 一次能复盘到具体帧的例子
+
+假设第 41 包携带新增 A 与 B、移动 A 到格 12、移除 B，共四个动作。A 的初始格是 10。教学调度器把全帧逻辑预算设成两个动作；即使同一帧有两个入口尝试推进队列，它们也共享同一份剩余额度。第 42 包已经到达，但本例采用 FIFO（先到先处理），不会借用第 41 包的游标或时间戳。
+
+| 帧 | 从哪里继续 | 本帧做完后检查什么 |
+| --- | --- | --- |
+| 90 | 第 41 包，新增游标 0 | 注册 A、B 后预算为 0。A 在格 10，模型仍可处于加载中 |
+| 91 | 第 41 包，剩余动作游标 0 | A 到格 12，B 由交互表摘除。41 包结束，42 包还没消费 |
+| 92 | 第 42 包自己的开头 | 此时 A 的模型若就绪，绑定最新的格 12；若 A 已离场，放弃绑定并归还结果 |
+
+例如帧 90 结束时，队列里已经有第 42 包，它的时间戳比 41 包晚 100 毫秒。第 91 帧执行旧移动时，应读取第 41 包保存的时间戳。若去读管理器上“最近收到的时间戳”，A 的几何位置可能看似正确，插值起点却晚了 100 毫秒。日志里把包序号、动作下标、地图会话、单位代际写在同一行，就能定位这类错配。两个动作只是为了推演而设的额度；正式调度还需实测单项成本、等待上限与饥饿情况。
 
 ### 3.2 离场分两步：先让单位失去资格，后安排实例回收
 
@@ -189,13 +203,14 @@ onLeave(unit):
 consumeRecycle(budget):
     while budget.canContinue() and recycleQueue.hasPending():
         recycleOne(recycleQueue.takeNext())
+        budget.consumeOne()
 ```
 
 验收方法很直接：让一批单位离场，把回收预算压到需要跨多帧。观察离场动作已处理的单位能否继续被选中，并另查队列最终是否清空。若前者失败，修的是逻辑与实例之间的依赖，不是单纯加快回收。
 
 #### 3.2.1 分帧后检查队列有没有越积越多
 
-待回收队列有点像排队结账：每帧处理几个，只解决每帧不能太忙的问题。如果持续进入队列的回收任务比出队多，等待时间还会拉长。最简单的观测是按帧记三个数：新增待回收数、实际处理数、队列尾的最久等待时长。它们分别告诉你压力来自哪一边，以及队列有没有把某些工作一直拖下去。临时尖峰可以接受，长时间只增不降需要重新看预算或任务来源。
+待回收队列有点像排队结账：每帧处理几个，只解决每帧不能太忙的问题。如果持续进入队列的回收任务比出队多，等待时间还会拉长。最简单的观测是按帧记三个数：新增待回收数、实际处理数、队列中最老任务的等待时长（先进先出时看队首）。它们分别告诉你压力来自哪一边，以及队列有没有把某些工作一直拖下去。临时尖峰可以接受，长时间只增不降需要重新看预算或任务来源。
 
 ### 3.3 短暂停泊：实例先留给自己，而不是立刻交还给池
 
@@ -243,7 +258,47 @@ onPresentationEnter(unit):
 | A 没有在窗口内回来 | A 仍是离场状态 | 旧实例最终回收 | 不把“没人回来”变成无限缓存 |
 | A 在回收边界附近回来 | 依据实际规则处理新的入场 | 观察取回或重新准备只能有一个有效结果 | 一条旧回收路径不能误释放已经复用的实例 |
 
-最后一种是验收用例，不是既定的并发处理算法。例如，可以明确记录“谁获得了这一份实例”，但不能把某一种版本号、回调取消或锁方案写成已采用的机制。
+最后一种是验收用例，不是既定的并发处理算法。下一节给出一种可运行的处理方式。
+
+#### 3.3.3 写一个能挡住旧回调的最小例子
+
+假设 A 第一次离开时留下实例 17，回收器登记了一次到期检查。A 提前回来取走实例，过一会儿又离开，泊位里碰巧又是实例 17。此时第一次的到期回调才到。只比单位 ID、甚至再比实例 ID，两次都相同。下面用一张保存对象身份的凭条区分两次停泊，示例所有操作都在同一执行线程内串行发生。
+
+![实例 17 两次停泊分别取得两张凭条，第一次的超时不能取走第二次的实例](/images/slg-lifecycle-revision/parking.svg)
+
+~~~js
+const parked = new Map();
+const recycled = [];
+
+function park(key, view) {
+  const ticket = { key, view };     // 每次停泊产生一个新对象
+  parked.set(key, ticket);          // 此例前提：该 key 的旧泊位已取走或清退
+  return ticket;
+}
+
+function take(key) {
+  const ticket = parked.get(key);
+  if (!ticket) return undefined;
+  parked.delete(key);               // 先摘除，再把实例所有权交给调用方
+  return ticket.view;
+}
+
+function expire(ticket) {
+  if (parked.get(ticket.key) !== ticket) return false;
+  parked.delete(ticket.key);
+  recycled.push(ticket.view);        // 代表移交给待回收队列
+  return true;
+}
+
+const first = park("A", 17);
+const active = take("A");
+const second = park("A", active);
+console.log(expire(first), parked.size, recycled.length);  // false 1 0
+console.log(expire(second), parked.size, recycled.length); // true  0 1
+console.log(expire(second), recycled.length);              // false 1
+~~~
+
+先猜第二次调用应不应该把实例 17 交还，再把代码粘进浏览器控制台看结果。`parked.get(...) !== ticket` 比的是同一个凭条对象，第一次与第二次停泊因此可以区分。若到期事件需要序列化，就用不会在在途消息寿命内重复的序号代替这张对象凭条。这个例子只演示泊位归属：实际的 key 还应包括地图会话与单位的稳定身份，复用时另查外观兼容性。若把回收放到工作线程，所有权的检查与摘除还要在同一串行队列或等价同步机制下完成。
 
 ### 3.4 状态转换检查：别让一份实例同时归两条路径
 
