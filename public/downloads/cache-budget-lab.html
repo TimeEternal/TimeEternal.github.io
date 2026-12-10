@@ -1,23 +1,185 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>4 字节缓存实验</title><style>
-:root{--paper:#fffdf8;--ink:#1b2825;--muted:#57655f;--green:#125641;--rule:#d7ded5;--mist:#edf3ed;--amber:#875213;color-scheme:light}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.9 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;overflow-wrap:break-word}a{color:var(--green);text-underline-offset:.23em}button,summary{font:inherit}.page{width:min(94%,1160px);margin:auto}.mast{border-bottom:1px solid var(--rule);padding:clamp(2.5rem,6vw,5.4rem) 0 2.3rem}.mast small{display:block;color:var(--green);font-weight:bold;letter-spacing:.12em}h1,h2{font-family:"Source Han Serif SC","Songti SC","Noto Serif CJK SC","SimSun",serif}h1{font-size:clamp(1.95rem,4.6vw,3.3rem);line-height:1.32;margin:.5rem 0 0;max-width:24em}h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.5;margin:3.2rem 0 1rem;padding-top:1.1rem;border-top:1px solid var(--rule);scroll-margin-top:1.2rem}h3{font-size:1.16rem;line-height:1.55;margin:1.7rem 0 .4rem}p{margin:.85rem 0}strong{font-weight:700}nav{color:var(--muted)}nav a{text-decoration:none;color:inherit}nav a:hover,nav a:focus{color:var(--green);text-decoration:underline}nav ol{margin:.5rem 0;padding:0 0 0 1.6rem}nav li{padding:.25rem 0}.layout{display:grid;grid-template-columns:minmax(170px,222px) minmax(0,800px);gap:clamp(2rem,5vw,5rem);align-items:start;padding:1.8rem 0 4rem}.desk{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow:auto;line-height:1.5;font-size:.84rem;padding:.65rem 0}.desk b,.mobile summary{color:var(--ink)}.mobile{display:none}main{min-width:0}main>p:first-child{margin-top:0;font-size:1.09rem}code{font: .90em/1.5 Consolas,"Cascadia Mono",ui-monospace,monospace;background:#eaf0e8;color:#184a37;padding:.09em .24em;border-radius:3px;overflow-wrap:anywhere}pre{background:#172e29;color:#e6efe7;line-height:1.62;border-radius:8px;padding:1.1rem 1.2rem;overflow:auto;white-space:pre;tab-size:4}pre code{background:none;color:inherit;padding:0;overflow-wrap:normal}blockquote{margin:1rem 0;padding:.1rem 1rem;border-left:3px solid var(--green);color:var(--muted)}figure{margin:1.7rem 0}.zoom{border:1px solid var(--rule);padding:0;display:block;background:white;border-radius:9px;overflow:hidden;cursor:zoom-in;width:100%}figure img{display:block;width:100%;height:auto}figcaption{font-size:.84rem;line-height:1.55;color:var(--muted);margin:.5rem .2rem}figcaption span{color:var(--green);white-space:nowrap}.table-frame{overflow:auto;margin:1.15rem 0}table{border-collapse:collapse;min-width:min(640px,84vw);width:100%;font-size:.91rem;line-height:1.6}td,th{padding:.55rem .65rem;border-bottom:1px solid var(--rule);text-align:left}th{background:var(--mist);font-weight:700}.lab{background:#edf4eb;border:1px solid #cbdacc;border-radius:10px;padding:clamp(.85rem,3vw,1.5rem);margin:1.3rem 0 2rem}.lab h3{color:var(--green);margin:0}.lab p{font-size:.92rem}.readout{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.25rem;margin:1.2rem 0 .55rem}.readout small{display:block;color:var(--muted);font-size:.78rem}.readout strong{font-size:1.2rem;font-family:Consolas,system-ui,sans-serif}.bar{height:5px;background:#ccd9cb;margin:0 0 1.1rem;border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#217759}.actions{display:flex;flex-wrap:wrap;gap:.45rem}.actions button,.close{padding:.37rem .8rem;background:#fff;border:1px solid #72917d;border-radius:5px;font-weight:bold;font-size:.87rem;color:var(--green);cursor:pointer}.actions button:disabled{opacity:.5;cursor:default}.actions .restart{background:transparent;border-style:dashed}#report{min-height:2.1em;color:var(--green);margin-bottom:0}.modal{box-sizing:border-box;width:max-content;max-width:min(96vw,1300px);max-height:95vh;border:1px solid var(--rule);border-radius:10px;background:white;padding:.6rem}.modal::backdrop{background:#15211dcc}.modal img{display:block;width:min(1120px,85vw);height:auto}.modal form{margin:0 0 .45rem;text-align:right}.modal .viewport{max-height:78vh;overflow:auto}.mobile summary{cursor:pointer}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #bc6b1f;outline-offset:3px}
-@media(max-width:850px){.page{width:min(92%,760px)}.layout{display:block;padding-top:1.1rem}.desk{display:none}.mobile{display:block;border-bottom:1px solid var(--rule);padding:.4rem 0 1.1rem;margin-bottom:1.4rem}.mobile nav{font-size:.93rem;line-height:1.5}.modal img{width:850px;max-width:none}.modal .viewport{max-width:90vw}}
-@media(max-width:550px){body{font-size:16px}.mast{padding:2rem 0 1.4rem}td,th{min-width:6rem}pre{padding:.8rem;font-size:.92em}}
-@media print{body{background:#fff;color:#000;font-size:10.5pt}.desk,.mobile,.lab,.modal,.zoom+figcaption span{display:none}.page{width:100%}.mast{padding:0 0 12pt}.layout{display:block;padding:0}h2,h3{break-after:avoid}figure{break-inside:avoid}figure img{max-height:18cm}pre{white-space:pre-wrap;color:#000;background:#f5f5f5;overflow:visible}.table-frame{overflow:visible}table{min-width:0}.zoom{border:0}}
-</style><style>main{max-width:740px;margin:8vh auto;padding:0 16px}</style><main><section class="lab" aria-labelledby="lab-title">
-<h3 id="lab-title">动手试试 · 4 字节缓存</h3>
-<p>你来操作背包。取 A 会保留玩家句柄；请求 B 只观察加载结果，随后放下 B 的返回句柄。</p>
-<div class="readout"><div><small>缓存条目</small><strong id="entry">空</strong></div><div><small>玩家持有</small><strong id="player">无</strong></div><div><small>已用 / 预算</small><strong id="budget">0 / 4 B</strong></div></div>
-<div class="bar" aria-hidden="true"><i id="usage"></i></div>
-<div class="actions"><button type="button" data-act="take">取 A 并持有</button><button type="button" data-act="drop" disabled>释放 A 句柄</button><button type="button" data-act="ask">请求 B</button><button type="button" class="restart" data-act="reset">重置实验</button></div>
-<p id="report" role="status" aria-live="polite">初始为空。先取 A，再试试能否装入 B。</p>
-</section></main><script>const lab=document.querySelector('.lab'), message=lab.querySelector('#report'), usage=lab.querySelector('#usage');
-let resident='', holding=false;
-function paint(text){lab.querySelector('#entry').textContent=resident||'空';lab.querySelector('#player').textContent=holding?'A':'无';lab.querySelector('#budget').textContent=(resident?4:0)+' / 4 B';usage.style.width=resident?'100%':'0';message.textContent=text;lab.querySelector('[data-act=drop]').disabled=!holding;lab.querySelector('[data-act=take]').disabled=holding;}
-lab.addEventListener('click',event=>{const act=event.target.dataset.act;if(!act)return;
-if(act==='take'){const prev=resident;resident='A';holding=true;paint(prev==='A'?'ready · 命中 A，背包再次拿到强句柄。':prev==='B'?'ready · 淘汰只由缓存持有的 B，装入 A 并交给背包一个句柄。':'ready · A 占用 4 B。缓存与背包现在各持有一份强句柄。');}
-if(act==='drop'){holding=false;paint('背包放下 A。缓存还持有一份，A 现在可淘汰，账上仍是 4 B。');}
-if(act==='ask'){if(holding){paint('budget_exhausted · 背包还持有 A，剩余预算为 0 B。B 的加载器未运行。');return;}const prev=resident;resident='B';paint(prev==='A'?'ready · 先淘汰 A，归还 4 B，再预留 4 B 加载 B。':prev==='B'?'ready · 缓存命中 B，已用预算仍为 4 B。':'ready · 从空缓存加载 B，占用 4 B。');}
-if(act==='reset'){resident='';holding=false;paint('实验已重置。先取 A，再试试能否装入 B。');}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4 字节资源缓存实验</title>
+  <style>
+    :root { color-scheme: light; --paper: #faf9f4; --ink: #203a33; --soft: #496058; --green: #205d49; --rule: #bdcbc1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.65 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+    main { width: min(100%, 740px); margin: clamp(1.25rem, 6vh, 4rem) auto; padding: 0 clamp(1rem, 4vw, 2rem); }
+    h1 { margin: 0 0 .55rem; font: 700 clamp(1.6rem, 4.5vw, 2.35rem)/1.35 "Songti SC", "SimSun", serif; }
+    p { margin: .65rem 0; }
+    fieldset { border: 0; margin: 1.35rem 0 .55rem; padding: 0; }
+    legend { font-size: .9rem; font-weight: 650; color: var(--soft); margin-bottom: .35rem; }
+    .modes, .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .modes label { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .55rem; cursor: pointer; border: 1px solid var(--rule); border-radius: .35rem; background: white; }
+    input { accent-color: var(--green); }
+    .modes label:has(:checked) { background: #e4f0e5; border-color: var(--green); }
+    #guide { color: var(--soft); min-height: 3.3em; }
+    .meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 1.15rem 0; }
+    .meter { background: #e8f1e9; padding: .7rem clamp(.5rem, 2vw, 1rem); border-radius: .45rem; }
+    .meter:last-child { background: #f7eedc; }
+    .meter span, .meter b { display: block; }
+    .meter span { font-size: .86rem; color: var(--soft); }
+    .meter b { font-size: clamp(1.2rem, 4.6vw, 1.8rem); font-variant-numeric: tabular-nums; }
+    dl { margin: 0 0 1.4rem; } dl div { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; padding: .48rem 0; border-bottom: 1px solid var(--rule); }
+    dt { color: var(--soft); } dd { margin: 0; font-weight: 650; text-align: right; } button { font: inherit; font-size: .94rem; font-weight: 600; color: var(--green); background: white; border: 1px solid #89a392; border-radius: .35rem; padding: .5rem .75rem; cursor: pointer; }
+    button:hover:enabled { background: #edf4ec; } button:disabled { opacity: .46; cursor: default; } button:focus-visible, input:focus-visible { outline: 3px solid #a26718; outline-offset: 2px; }
+    button[data-act="reset"] { border-style: dashed; }
+    #report { min-height: 3.4em; margin: 1rem 0; border-left: 3px solid var(--green); padding: .2rem .75rem; }
+    .note { font-size: .85rem; color: var(--soft); }
+    @media (max-width: 420px) { body { font-size: 16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>4 字节资源缓存实验</h1>
+  <p>把 A、B、C 各当成一份 4 B 的资源。两本账分别显示缓存留了多少字节，以及所有仍然存活的资源一共多少字节。</p>
+  <fieldset>
+    <legend>选择实验</legend>
+    <div class="modes">
+      <label><input type="radio" name="mode" value="normal" checked>普通缓存 · 4 B</label>
+      <label><input type="radio" name="mode" value="strict">严格预算 · 4 B</label>
+      <label><input type="radio" name="mode" value="lru">LRU 顺序 · 8 B</label>
+    </div>
+  </fieldset>
+  <p id="guide"></p>
+  <div class="meters">
+    <div class="meter"><span>已缓存 / 本组预算</span><b id="budget"></b></div>
+    <div class="meter"><span>存活载荷（同一份只算一次）</span><b id="live"></b></div>
+  </div>
+  <dl>
+    <div><dt>缓存条目（左侧最近使用）</dt><dd id="entry"></dd></div>
+    <div><dt>界面持有的句柄</dt><dd id="player"></dd></div>
+  </dl>
+  <div class="actions" id="actions" aria-label="执行一步操作"></div>
+  <p id="report" role="status" aria-live="polite"></p>
+  <p class="note">读数取每次操作完成后的像素或字节载荷。同一资源被缓存和界面共同持有时只算一份。指针、容器、临时加载空间和进程开销另计。</p>
+  <noscript>请启用 JavaScript 后操作此实验。</noscript>
+</main>
+<script>
+"use strict";
+const size = 4;
+const modes = {
+  normal: {
+    budget: 4,
+    guide: "A 已被背包持有。依次打开 B、关闭 B、放下 A，再次打开 B。留意哪一步的存活载荷超过了缓存预算。",
+    actions: [["ask", "打开详情 B"], ["close", "关闭详情 B"], ["drop", "放下 A 句柄"], ["take", "取 A 并持有"]]
+  },
+  strict: {
+    budget: 4,
+    guide: "总载荷受预算约束。先取 A，再请求 B，然后放下 A 并重试 B。B 的请求只观察结果，随后立即释放返回句柄。",
+    actions: [["take", "取 A 并持有"], ["ask", "请求 B"], ["drop", "放下 A 句柄"]]
+  },
+  lru: {
+    budget: 8,
+    guide: "两个槽位，每次读取后立即放下返回句柄。按 A → B → A → C 的顺序操作，观察最后淘汰了谁。",
+    actions: [["A", "访问 A"], ["B", "访问 B"], ["C", "访问 C"]]
+  }
+};
+
+function initial(mode) {
+  const a = { key: "A" };
+  const hasA = mode === "normal";
+  return {
+    entries: hasA ? [a] : [],
+    held: { A: hasA ? a : null, B: null },
+    report: hasA ? "A 已装入缓存，背包也拿着 A。这是同一份资源，两本账都是 4 B。" : "缓存为空。先取 A，观察第一次读取。"
+  };
+}
+
+const experiments = Object.fromEntries(Object.keys(modes).map(mode => [mode, initial(mode)]));
+let mode = "normal";
+
+function request(state, key) {
+  const entries = state.entries;
+  const hit = entries.findIndex(item => item.key === key);
+  if (hit >= 0) {
+    const [resource] = entries.splice(hit, 1);
+    entries.unshift(resource);
+    return { resource, message: "命中 " + key + "，复用已有资源，将它移到最近使用的位置。" };
+  }
+  let evicted = "";
+  if ((entries.length + 1) * size > modes[mode].budget) {
+    const owners = Object.values(state.held);
+    let victim = entries.length - 1;
+    while (victim >= 0 && owners.includes(entries[victim])) victim--;
+    if (victim < 0) {
+      if (mode === "normal") {
+        return { resource: { key }, message: "旁路返回 " + key + "。原有条目仍被界面持有，新资源仅由请求它的界面持有。" };
+      }
+      return { resource: null, message: "budget_exhausted：在加载前预留失败。A 正在使用，B 的加载器没有运行。" };
+    }
+    evicted = entries.splice(victim, 1)[0].key;
+  }
+  const resource = { key };
+  entries.unshift(resource);
+  const cause = evicted ? "淘汰只由缓存持有的 " + evicted + "，" : "";
+  return { resource, message: cause + "将 " + key + " 装入缓存。" };
+}
+
+function perform(action) {
+  const state = experiments[mode];
+  if (action === "reset") {
+    experiments[mode] = initial(mode);
+  } else if (action === "drop" || action === "close") {
+    const key = action === "drop" ? "A" : "B";
+    const resource = state.held[key];
+    state.held[key] = null;
+    state.report = state.entries.includes(resource)
+      ? "界面放下 " + key + "。缓存仍持有它，它现在可以被淘汰。"
+      : "界面放下 " + key + "。这是最后一个句柄，资源的 " + size + " B 载荷随之释放。";
+  } else {
+    const key = action === "take" ? "A" : action === "ask" ? "B" : action;
+    const { resource, message } = request(state, key);
+    const keep = mode === "normal" || (mode === "strict" && key === "A");
+    if (keep && resource) state.held[key] = resource;
+    state.report = message;
+  }
+  paint();
+}
+
+const byId = id => document.getElementById(id);
+function paint() {
+  const state = experiments[mode];
+  const held = Object.values(state.held).filter(Boolean);
+  const live = new Set([...state.entries, ...held]);  // 以对象身份去重
+  byId("guide").textContent = modes[mode].guide;
+  byId("entry").textContent = state.entries.map(item => item.key).join(" → ") || "空";
+  byId("player").textContent = held.map(item => item.key).join("、") || "无";
+  byId("budget").textContent = state.entries.length * size + " / " + modes[mode].budget + " B";
+  byId("live").textContent = live.size * size + " B";
+  byId("report").textContent = state.report;
+  for (const button of byId("actions").querySelectorAll("button")) {
+    const action = button.dataset.act;
+    button.disabled = (action === "drop" && !state.held.A) || (action === "close" && !state.held.B)
+      || (action === "take" && !!state.held.A) || (action === "ask" && mode === "normal" && !!state.held.B);
+  }
+}
+
+function showMode(next) {
+  mode = next;
+  const controls = [...modes[mode].actions, ["reset", "重置本组"]];
+  byId("actions").replaceChildren(...controls.map(([action, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.act = action;
+    button.textContent = label;
+    return button;
+  }));
+  paint();
+}
+
+byId("actions").addEventListener("click", event => {
+  const button = event.target.closest("button[data-act]");
+  if (button && !button.disabled) perform(button.dataset.act);
 });
-</script></html>
+for (const radio of document.querySelectorAll('input[name="mode"]')) {
+  radio.addEventListener("change", () => showMode(radio.value));
+}
+showMode(document.querySelector('input[name="mode"]:checked').value);
+</script>
+</body>
+</html>

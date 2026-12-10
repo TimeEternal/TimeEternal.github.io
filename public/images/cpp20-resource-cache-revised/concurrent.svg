@@ -1,38 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 760 523"><title id="title">两个线程同时加载 A，为什么要再查一次？</title><desc id="desc">左、右为线程甲和乙的操作，中间为两者合计的有效字节预算，从零升至四、八，最后回到四。乙再次检查发现甲已经插入，临时副本在清理时释放。</desc>
-<defs><marker id="head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L11 6L1 11Z" fill="#176751"/></marker><marker id="ochre" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#8c5418"/></marker></defs>
-<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif"><rect width="760" height="523" rx="16" fill="#fbfaf5"/>
-<text x="29" y="42" text-anchor="start" font-size="27" font-weight="700" fill="#193c37">两个线程同时加载 A，为什么要再查一次？</text>
-<text x="30" y="79" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">一种可能的执行顺序。预算 8 B，A 占 4 B。时间从上往下。</text>
-<path d="M28 97H732" fill="none" stroke="#bdccbf" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="30" y="113" width="241" height="47" rx="11" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="150.5" y="143.5" text-anchor="middle" font-size="21" font-weight="550" fill="#176751">线程甲</text>
-<rect x="292" y="113" width="176" height="47" rx="11" fill="#fffefa" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="143.5" text-anchor="middle" font-size="20" font-weight="550" fill="#435f59">合计占用</text>
-<rect x="489" y="113" width="241" height="47" rx="11" fill="#f8eed8" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="609.5" y="143.5" text-anchor="middle" font-size="21" font-weight="550" fill="#8c5418">线程乙</text>
-<path d="M380 202V217" fill="none" stroke="#176751" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
-<text x="149" y="195" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">甲查表：未命中</text>
-<text x="608" y="242" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">乙查表：未命中</text>
-<rect x="341" y="169" width="78" height="33" rx="11" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="192.5" text-anchor="middle" font-size="19" font-weight="650" fill="#176751">0 B</text>
-<path d="M380 249V264" fill="none" stroke="#176751" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
-<text x="149" y="242" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">甲已预留并解锁</text>
-<rect x="341" y="216" width="78" height="33" rx="11" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="239.5" text-anchor="middle" font-size="19" font-weight="650" fill="#176751">4 B</text>
-<path d="M380 296V311" fill="none" stroke="#176751" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
-<text x="608" y="289" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">乙预留、解锁并加载</text>
-<rect x="341" y="263" width="78" height="33" rx="11" fill="#f8eed8" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="286.5" text-anchor="middle" font-size="19" font-weight="650" fill="#176751">8 B</text>
-<path d="M380 343V358" fill="none" stroke="#176751" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
-<text x="149" y="336" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">甲二次查表并插入</text>
-<rect x="341" y="310" width="78" height="33" rx="11" fill="#f8eed8" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="333.5" text-anchor="middle" font-size="19" font-weight="650" fill="#176751">8 B</text>
-<path d="M380 390V405" fill="none" stroke="#176751" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#head)"/>
-<text x="608" y="383" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">乙二次查表：已存在</text>
-<rect x="341" y="357" width="78" height="33" rx="11" fill="#f8eed8" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="380.5" text-anchor="middle" font-size="19" font-weight="650" fill="#176751">8 B</text>
-<text x="608" y="430" text-anchor="middle" font-size="19" font-weight="450" fill="#193c37">乙释放自己的副本</text>
-<rect x="341" y="404" width="78" height="33" rx="11" fill="#e5f2e9" stroke="#bdccbf" stroke-width="1.5"/>
-<text x="380" y="427.5" text-anchor="middle" font-size="19" font-weight="650" fill="#176751">4 B</text>
-<path d="M28 462H732" fill="none" stroke="#bdccbf" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="30" y="493" text-anchor="start" font-size="19" font-weight="450" fill="#435f59">两个调用者最终取得同一份缓存资源。第二次查表阻止重复插入。</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 760 563">
+<title id="title">两个线程同时加载 A，为什么要再查一次？</title>
+<desc id="desc">预算 8 字节。甲持锁查表未命中，乙等锁，账上是 0。甲预留 4 字节并解锁后，乙才能持锁查表。乙也未命中，预留后合计 8 字节，两份资源在锁外加载。甲先持锁发布并返回。乙回锁时发现甲已发布，返回同一资源，其临时副本析构后账上剩 4 字节。</desc>
+<style>
+text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#193c37}
+.title{font-size:27px;font-weight:700}.note{font-size:18px;fill:#435f59}.label{font-size:20px;font-weight:650}.step{font-size:18px}.amt{font-size:19px;font-weight:700;fill:#176751}
+</style>
+<rect width="760" height="563" rx="16" fill="#fbfaf5"/>
+<text x="30" y="43" class="title">两个线程同时加载 A，为什么要再查一次？</text>
+<text x="30" y="78" class="note">上限 8 B，每份 A 占 4 B。按行向下读，中列是该步完成后的预算读数。</text>
+<path d="M28 99H732" stroke="#bdccbf"/>
+<g text-anchor="middle">
+<rect x="26" y="112" width="262" height="39" rx="8" fill="#e5f2e9"/>
+<text x="157" y="138" class="label">线程甲</text>
+<rect x="303" y="112" width="154" height="39" rx="8" fill="#ebeee6"/>
+<text x="380" y="138" class="label">已登记</text>
+<rect x="472" y="112" width="262" height="39" rx="8" fill="#f8eed8"/>
+<text x="603" y="138" class="label">线程乙</text>
+<g class="step"><text x="157" y="186">持锁查表，未命中</text><text x="380" y="186" class="amt">0 B</text><text x="603" y="186">等待同一把锁</text></g>
+<path d="M30 202H730" stroke="#dee5da"/>
+<g class="step"><text x="157" y="232">持锁预留 4 B，然后解锁</text><text x="380" y="232" class="amt">4 B</text></g>
+<path d="M30 248H730" stroke="#dee5da"/>
+<g class="step"><text x="157" y="278">锁外加载自己的 A</text><text x="380" y="278" class="amt">4 B</text><text x="603" y="278">取得锁，查表仍未命中</text></g>
+<path d="M30 294H730" stroke="#dee5da"/>
+<g class="step"><text x="380" y="324" class="amt">8 B</text><text x="603" y="324">预留 4 B，解锁并加载</text></g>
+<path d="M30 340H730" stroke="#dee5da"/>
+<g class="step"><text x="157" y="370">回锁复查，发布 A 并返回</text><text x="380" y="370" class="amt">8 B</text></g>
+<path d="M30 386H730" stroke="#dee5da"/>
+<g class="step"><text x="380" y="416" class="amt">8 B</text><text x="603" y="416">回锁复查，找到甲发布的 A</text></g>
+<path d="M30 432H730" stroke="#dee5da"/>
+<g class="step"><text x="380" y="462" class="amt">4 B</text><text x="603" y="462">释放自己的副本并返回</text></g>
+</g>
+<rect x="29" y="490" width="702" height="50" rx="8" fill="#e8f1e6"/>
+<text x="48" y="522" class="note">两个线程各加载了一次，最终都拿到甲发布的同一个 A。</text>
+</svg>

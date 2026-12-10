@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="t d" viewBox="0 0 440 526"><title id="t">缓存预算 4 B，B 仍能显示</title><desc id="d">缓存和背包共同持有 A 时，B 以旁路方式交给详情页。缓存仍是 4 B，而存活载荷为 8 B。关闭详情只剩 A。背包放下 A 后，再请求 B，缓存淘汰 A 并保留 B。</desc>
+<rect width="440" height="526" rx="14" fill="#fbfaf5"/>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif" fill="#193d34">
+<text x="19" y="37" font-size="25" font-weight="700">缓存预算 4 B，B 仍能显示</text>
+<text x="19" y="66" font-size="17">每份资源 4 B。各行是操作完成后的持有关系。</text>
+<path d="M19 82H421" stroke="#bfcdc1"/>
+<g font-size="16" font-weight="650" fill="#476157"><text x="20" y="108">操作</text><text x="169" y="108">谁持有 A</text><text x="303" y="108">谁持有 B</text></g>
+<rect x="14" y="122" width="412" height="62" rx="7" fill="#e8f1e7"/>
+<g font-size="17" font-weight="550"><text x="20" y="146">① 背包持有 A</text><text x="169" y="146">缓存＋背包</text><text x="303" y="146">—</text></g>
+<text x="37" y="172" font-size="16" fill="#49645b">已缓存 4 B　·　存活 4 B</text>
+<rect x="14" y="189" width="412" height="62" rx="7" fill="#f9ebd5"/>
+<g font-size="17" font-weight="550"><text x="20" y="213">② 详情请求 B</text><text x="169" y="213">缓存＋背包</text><text x="303" y="213">仅详情</text></g>
+<text x="37" y="239" font-size="16" fill="#83501b">已缓存 4 B　·　存活 8 B</text>
+<rect x="14" y="256" width="412" height="62" rx="7" fill="#e8f1e7"/>
+<g font-size="17" font-weight="550"><text x="20" y="280">③ 关闭详情</text><text x="169" y="280">缓存＋背包</text><text x="303" y="280">已释放</text></g>
+<text x="37" y="306" font-size="16" fill="#49645b">已缓存 4 B　·　存活 4 B</text>
+<rect x="14" y="323" width="412" height="62" rx="7" fill="#f1f3eb"/>
+<g font-size="17" font-weight="550"><text x="20" y="347">④ 背包放下 A</text><text x="169" y="347">仅缓存</text><text x="303" y="347">—</text></g>
+<text x="37" y="373" font-size="16" fill="#49645b">已缓存 4 B　·　存活 4 B</text>
+<rect x="14" y="390" width="412" height="62" rx="7" fill="#e8f1e7"/>
+<g font-size="17" font-weight="550"><text x="20" y="414">⑤ 再请求 B</text><text x="169" y="414">已淘汰</text><text x="303" y="414">缓存＋详情</text></g>
+<text x="37" y="440" font-size="16" fill="#49645b">已缓存 4 B　·　存活 4 B</text>
+<text x="20" y="486" font-size="17">第二步多出来的 4 B 属于详情页持有的 B。</text>
+<text x="20" y="510" font-size="17">关闭详情后，下一次请求需要重新读取 B。</text>
+</g></svg>
