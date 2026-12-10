@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 442 532"><title id="title">请求一张头像，会得到什么？</title><desc id="desc">命中时复用缓存中的头像；未命中才读文件。读取失败返回错误；成功后如有空位或可淘汰旧项，缓存与界面共享新头像，否则仅返回给界面。</desc><defs><marker id="greenArrow" markerWidth="5" markerHeight="5" viewBox="0 0 12 12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#21634e"/></marker><marker id="goldArrow" markerWidth="5" markerHeight="5" viewBox="0 0 12 12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#8a531f"/></marker></defs><rect width="442" height="532" rx="16" fill="#fcfbf6"/><g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif">
+<text x="20" y="37" text-anchor="start" font-size="24" fill="#173c35" font-weight="700">请求一张头像，会得到什么？</text>
+<text x="20" y="67" text-anchor="start" font-size="18" fill="#47625b" font-weight="450">从角色标识出发，沿箭头向下读。</text>
+<rect x="20" y="91" width="192" height="65" rx="8" fill="#e8f3e8" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="116" y="120" text-anchor="middle" font-size="19" fill="#21634e" font-weight="650">① 按标识查缓存</text>
+<text x="116" y="143" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">有没有这张头像？</text>
+<path d="M213 126H258" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<text x="237" y="114" text-anchor="middle" font-size="17" fill="#21634e" font-weight="600">有</text>
+<rect x="262" y="91" width="160" height="65" rx="8" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="342" y="119" text-anchor="middle" font-size="18" fill="#173c35" font-weight="600">复用已有头像</text>
+<text x="342" y="143" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">返回界面</text>
+<path d="M116 158V201" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<text x="129" y="185" text-anchor="start" font-size="17" fill="#21634e" font-weight="450">未命中</text>
+<rect x="20" y="204" width="192" height="66" rx="8" fill="#e8f3e8" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="116" y="233" text-anchor="middle" font-size="19" fill="#21634e" font-weight="650">② 读取头像文件</text>
+<text x="116" y="257" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">载荷读完整了吗？</text>
+<path d="M213 238H258" fill="none" stroke="#8a531f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#goldArrow)"/>
+<text x="236" y="226" text-anchor="middle" font-size="17" fill="#8a531f" font-weight="600">否</text>
+<rect x="262" y="204" width="160" height="66" rx="8" fill="#fbedd5" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="342" y="233" text-anchor="middle" font-size="18" fill="#8a531f" font-weight="650">返回读取错误</text>
+<text x="342" y="257" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">缓存保持原样</text>
+<path d="M116 272V316" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<text x="129" y="301" text-anchor="start" font-size="17" fill="#21634e" font-weight="450">读取成功</text>
+<rect x="20" y="319" width="402" height="61" rx="8" fill="#e8f3e8" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="221" y="345" text-anchor="middle" font-size="20" fill="#21634e" font-weight="650">③ 尝试给新头像留一份缓存</text>
+<text x="221" y="369" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">预算有余量，或可淘汰仅由缓存持有的旧项？</text>
+<path d="M221 381V396H115V426" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<path d="M221 396H327V426" fill="none" stroke="#8a531f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#goldArrow)"/>
+<text x="130" y="418" text-anchor="start" font-size="17" fill="#21634e" font-weight="450">能</text>
+<text x="343" y="418" text-anchor="start" font-size="17" fill="#8a531f" font-weight="450">不能</text>
+<rect x="20" y="429" width="193" height="74" rx="8" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="116" y="460" text-anchor="middle" font-size="20" fill="#21634e" font-weight="650">放入缓存</text>
+<text x="116" y="487" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">同时返回给界面</text>
+<rect x="229" y="429" width="193" height="74" rx="8" fill="#fbedd5" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="325" y="460" text-anchor="middle" font-size="20" fill="#8a531f" font-weight="650">仅返回给界面</text>
+<text x="325" y="487" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">缓存中没有这一张</text></g></svg>

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 442 628"><title id="title">第 17 张头像，算在哪本账？</title><desc id="desc">缓存预算十六 MiB，每张头像一 MiB。十六张都在用时，详情页旁路拿到第十七张，缓存十六、存活十七。关闭详情页后存活退回十六；图鉴释放一项后，再请求第十七张可淘汰旧项并留存。</desc><defs><marker id="greenArrow" markerWidth="5" markerHeight="5" viewBox="0 0 12 12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#21634e"/></marker><marker id="goldArrow" markerWidth="5" markerHeight="5" viewBox="0 0 12 12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#8a531f"/></marker></defs><rect width="442" height="628" rx="16" fill="#fcfbf6"/><g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif">
+<text x="20" y="37" text-anchor="start" font-size="24" fill="#173c35" font-weight="700">第 17 张头像，算在哪本账？</text>
+<text x="20" y="67" text-anchor="start" font-size="18" fill="#47625b" font-weight="450">512 × 512 的 RGBA8 像素 = 1 MiB / 张</text>
+<text x="20" y="93" text-anchor="start" font-size="18" fill="#47625b" font-weight="450">缓存预算 16 MiB。仅统计像素载荷。</text>
+<path d="M20 111H422" fill="none" stroke="#b8cabd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="21" y="143" text-anchor="start" font-size="19" fill="#173c35" font-weight="650">① 图鉴显示 16 张</text>
+<text x="21" y="170" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">每张都由图鉴和缓存共同持有。</text>
+<rect x="21" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="44" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="67" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="90" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="113" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="136" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="159" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="182" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="205" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="228" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="251" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="274" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="297" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="320" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="343" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="366" y="183" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="389" y="183" width="19" height="16" rx="2" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="21" y="225" text-anchor="start" font-size="18" fill="#173c35" font-weight="550">已缓存 16 MiB　存活 16 MiB</text>
+<text x="21" y="257" text-anchor="start" font-size="19" fill="#173c35" font-weight="650">② 详情页打开第 17 张</text>
+<text x="21" y="284" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">旧项都在用，新头像只交给详情页。</text>
+<rect x="21" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="44" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="67" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="90" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="113" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="136" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="159" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="182" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="205" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="228" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="251" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="274" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="297" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="320" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="343" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="366" y="297" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="389" y="297" width="19" height="16" rx="2" fill="#be852e" stroke="#8a531f" stroke-width="1.2"/>
+<text x="21" y="339" text-anchor="start" font-size="18" fill="#173c35" font-weight="550">已缓存 16 MiB　存活 17 MiB</text>
+<text x="21" y="371" text-anchor="start" font-size="19" fill="#173c35" font-weight="650">③ 关闭详情页</text>
+<text x="21" y="398" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">第 17 张失去最后一个持有者。</text>
+<rect x="21" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="44" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="67" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="90" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="113" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="136" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="159" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="182" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="205" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="228" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="251" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="274" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="297" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="320" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="343" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="366" y="411" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="389" y="411" width="19" height="16" rx="2" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="21" y="453" text-anchor="start" font-size="18" fill="#173c35" font-weight="550">已缓存 16 MiB　存活 16 MiB</text>
+<text x="21" y="485" text-anchor="start" font-size="19" fill="#173c35" font-weight="650">④ 图鉴松开一张，再请求第 17 张</text>
+<text x="21" y="512" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">淘汰那张可释放的旧项，留住新头像。</text>
+<rect x="21" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="44" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="67" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="90" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="113" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="136" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="159" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="182" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="205" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="228" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="251" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="274" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="297" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="320" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="343" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="366" y="525" width="19" height="16" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<rect x="389" y="525" width="19" height="16" rx="2" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="21" y="567" text-anchor="start" font-size="18" fill="#173c35" font-weight="550">已缓存 16 MiB　存活 16 MiB</text>
+<path d="M20 584H422" fill="none" stroke="#b8cabd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="21" y="599" width="16" height="14" rx="2" fill="#21634e" stroke="#21634e" stroke-width="1.2"/>
+<text x="45" y="612" text-anchor="start" font-size="16" fill="#47625b" font-weight="450">缓存中的像素</text>
+<rect x="196" y="599" width="16" height="14" rx="2" fill="#be852e" stroke="#8a531f" stroke-width="1.2"/>
+<text x="220" y="612" text-anchor="start" font-size="16" fill="#47625b" font-weight="450">仅在界面的像素</text></g></svg>

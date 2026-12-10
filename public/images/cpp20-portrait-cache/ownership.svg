@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" role="img" aria-labelledby="title desc" viewBox="0 0 442 607"><title id="title">关闭界面，同一张头像还在吗？</title><desc id="desc">入缓存时，缓存和界面用 shared_ptr 强持有同一份头像；关闭界面后缓存仍持有。旁路返回时只有界面持有，最后一个界面句柄释放后像素结束寿命。span 借读，不延长寿命。</desc><defs><marker id="greenArrow" markerWidth="5" markerHeight="5" viewBox="0 0 12 12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#21634e"/></marker><marker id="goldArrow" markerWidth="5" markerHeight="5" viewBox="0 0 12 12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#8a531f"/></marker></defs><rect width="442" height="607" rx="16" fill="#fcfbf6"/><g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif">
+<text x="20" y="37" text-anchor="start" font-size="24" fill="#173c35" font-weight="700">关闭界面，同一张头像还在吗？</text>
+<text x="20" y="67" text-anchor="start" font-size="18" fill="#47625b" font-weight="450">实线表示强持有。虚线表示借读。</text>
+<path d="M20 83H422" fill="none" stroke="#b8cabd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="116" text-anchor="start" font-size="21" fill="#21634e" font-weight="650">① 成功留在缓存</text>
+<rect x="21" y="136" width="119" height="44" rx="8" fill="#e8f3e8" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="80" y="165" text-anchor="middle" font-size="18" fill="#21634e" font-weight="650">缓存条目</text>
+<rect x="21" y="199" width="119" height="44" rx="8" fill="#e8f3e8" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="80" y="228" text-anchor="middle" font-size="18" fill="#21634e" font-weight="650">界面句柄</text>
+<rect x="239" y="153" width="182" height="77" rx="8" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="330" y="186" text-anchor="middle" font-size="21" fill="#173c35" font-weight="650">同一份头像</text>
+<text x="330" y="213" text-anchor="middle" font-size="17" fill="#47625b" font-weight="500">像素载荷</text>
+<path d="M141 157H164L233 173" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<path d="M141 222H164L233 207" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<rect x="21" y="267" width="147" height="43" rx="8" fill="#fbedd5" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="95" y="295" text-anchor="middle" font-size="17" fill="#8a531f" font-weight="550">span 读取像素</text>
+<path d="M169 289H276Q330 289 330 237" fill="none" stroke="#8a531f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#goldArrow)" stroke-dasharray="6 5"/>
+<text x="21" y="346" text-anchor="start" font-size="18" fill="#173c35" font-weight="550">关闭界面后，缓存条目仍持有头像。</text>
+<text x="21" y="373" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">下次命中时，可以再取一个界面句柄。</text>
+<path d="M20 391H422" fill="none" stroke="#b8cabd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="425" text-anchor="start" font-size="21" fill="#8a531f" font-weight="650">② 只交给界面</text>
+<rect x="21" y="445" width="145" height="52" rx="8" fill="#e8f3e8" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="93" y="477" text-anchor="middle" font-size="19" fill="#21634e" font-weight="650">界面句柄</text>
+<rect x="239" y="445" width="182" height="52" rx="8" fill="#fffefa" stroke="#b8cabd" stroke-width="1.2"/>
+<text x="330" y="477" text-anchor="middle" font-size="18" fill="#173c35" font-weight="600">旁路返回的头像</text>
+<path d="M167 471H233" fill="none" stroke="#21634e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#greenArrow)"/>
+<text x="21" y="531" text-anchor="start" font-size="18" fill="#173c35" font-weight="550">最后一个界面句柄释放后，像素随之释放。</text>
+<text x="21" y="561" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">span 没有持有权。像素的寿命结束后，</text>
+<text x="21" y="585" text-anchor="start" font-size="17" fill="#47625b" font-weight="450">之前借出的 span 也不能再读。</text></g></svg>
