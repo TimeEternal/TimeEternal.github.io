@@ -11,9 +11,7 @@ language: zh
 
 > 当 AI 越来越强，人怎样保留自己生命的作者身份？
 
-<div style="width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px;">
-  <iframe src="//player.bilibili.com/player.html?isOutside=true&aid=117805550733007&bvid=BV1VxU8zmEXE&cid=44548424193&p=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true" width="100%" height="100%" style="display: block; width: 100%; height: 100%; border: 0;"></iframe>
-</div>
+<iframe width="100%" height="468" src="//player.bilibili.com/player.html?isOutside=true&aid=117805550733007&bvid=BV1VxU8zmEXE&cid=44548424193&p=1" title="Bilibili video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
 
 视频地址：[GPT6.3 Astra回答“人应该怎样度过一生？”](https://www.bilibili.com/video/BV1VxU8zmEXE/?share_source=copy_web&vd_source=b44be0f6748c192a22b45b290572fff0)
 
@@ -132,5 +130,4 @@ AI 可以帮助人跨越技术门槛，让一个人获得过去需要团队才�
 `GPT6.3-Astra-转录.txt`
 
 转录采用本地 Whisper 模型完成，个别专有词和同音字已根据上下文修订，文章中的观点均以视频实际内容为基础，没有补写视频未表达的结论。
-
 
