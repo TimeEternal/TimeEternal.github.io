@@ -1,20 +1,44 @@
-import type { AstroIntegration } from "@swup/astro";
+export interface SwupVisit {
+	to: {
+		url: string;
+	};
+}
+
+export interface SwupHookOptions {
+	before?: boolean;
+	once?: boolean;
+	priority?: number;
+}
+
+export interface SwupHooks {
+	on: (
+		hook: string,
+		handler: (visit: SwupVisit) => void,
+		options?: SwupHookOptions,
+	) => void;
+}
+
+export interface SwupInstance {
+	hooks: SwupHooks;
+}
+
+export interface PagefindClient {
+	search: (query: string) => Promise<{
+		results: Array<{
+			data: () => Promise<SearchResult>;
+		}>;
+	}>;
+	options?: (options: { excerptLength?: number }) => Promise<void>;
+}
 
 declare global {
 	interface Window {
-		// type from '@swup/astro' is incorrect
-		swup: AstroIntegration;
-		pagefind: {
-			search: (query: string) => Promise<{
-				results: Array<{
-					data: () => Promise<SearchResult>;
-				}>;
-			}>;
-		};
+		swup?: SwupInstance;
+		pagefind?: PagefindClient;
 	}
 }
 
-interface SearchResult {
+export interface SearchResult {
 	url: string;
 	meta: {
 		title: string;

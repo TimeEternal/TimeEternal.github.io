@@ -1,5 +1,21 @@
 import { defineCollection, z } from "astro:content";
 
+export interface PostFrontmatter {
+	title: string;
+	published: Date;
+	updated?: Date;
+	draft: boolean;
+	description: string;
+	image: string;
+	tags: string[];
+	category: string | null;
+	lang: string;
+	prevTitle: string;
+	prevSlug: string;
+	nextTitle: string;
+	nextSlug: string;
+}
+
 const postsCollection = defineCollection({
 	schema: z.object({
 		title: z.string(),
@@ -22,7 +38,17 @@ const postsCollection = defineCollection({
 const specCollection = defineCollection({
 	schema: z.object({}),
 });
-export const collections = {
+
+export const collections: {
+	posts: ReturnType<
+		typeof defineCollection<z.ZodType<PostFrontmatter, z.ZodTypeDef, unknown>>
+	>;
+	spec: ReturnType<
+		typeof defineCollection<
+			z.ZodType<Record<string, never>, z.ZodTypeDef, unknown>
+		>
+	>;
+} = {
 	posts: postsCollection,
 	spec: specCollection,
 };

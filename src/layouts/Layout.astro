@@ -375,9 +375,11 @@ function init() {
 init();
 
 const setup = () => {
+	const swup = window.swup;
+	if (!swup) return;
 	// TODO: temp solution to change the height of the banner
 /*
-	window.swup.hooks.on('animation:out:start', () => {
+	swup.hooks.on('animation:out:start', () => {
 		const path = window.location.pathname
 		const body = document.querySelector('body')
 		if (path[path.length - 1] === '/' && !body.classList.contains('is-home')) {
@@ -387,7 +389,7 @@ const setup = () => {
 		}
 	})
 */
-	window.swup.hooks.on('link:click', () => {
+	swup.hooks.on('link:click', () => {
 		// Remove the delay for the first time page load
 		document.documentElement.style.setProperty('--content-delay', '0ms')
 
@@ -404,8 +406,8 @@ const setup = () => {
 			navbar.classList.add('navbar-hidden')
 		}
 	})
-	window.swup.hooks.on('content:replace', initCustomScrollbar)
-	window.swup.hooks.on('visit:start', (visit: {to: {url: string}}) => {
+	swup.hooks.on('content:replace', initCustomScrollbar)
+	swup.hooks.on('visit:start', (visit: {to: {url: string}}) => {
 		// change banner height immediately when a link is clicked
 		const bodyElement = document.querySelector('body')
 		if (pathsEqual(visit.to.url, url('/'))) {
@@ -426,14 +428,14 @@ const setup = () => {
 			toc.classList.add('toc-not-ready')
 		}
 	});
-	window.swup.hooks.on('page:view', () => {
+	swup.hooks.on('page:view', () => {
 		// hide the temp high element when the transition is done
 		const heightExtend = document.getElementById('page-height-extend')
 		if (heightExtend) {
 			heightExtend.classList.remove('hidden')
 		}
 	});
-	window.swup.hooks.on('visit:end', (_visit: {to: {url: string}}) => {
+	swup.hooks.on('visit:end', (_visit: {to: {url: string}}) => {
 		setTimeout(() => {
 			const heightExtend = document.getElementById('page-height-extend')
 			if (heightExtend) {
@@ -543,14 +545,16 @@ function createPhotoSwipe() {
 }
 
 const setup = () => {
+	const swup = window.swup;
+	if (!swup) return;
 	if (!lightbox) {
 		createPhotoSwipe()
 	}
-	window.swup.hooks.on("page:view", () => {
+	swup.hooks.on("page:view", () => {
 		createPhotoSwipe()
 	})
 
-	window.swup.hooks.on(
+	swup.hooks.on(
 		"content:replace",
 		() => {
 			lightbox?.destroy?.()
