@@ -8,10 +8,12 @@ import type { SearchResult } from "@/global";
 
 let keywordDesktop = "";
 let keywordMobile = "";
+let prevKeywordDesktop = "";
+let prevKeywordMobile = "";
 let result: SearchResult[] = [];
-let isSearching = false;
 let pagefindLoaded = false;
 let initialized = false;
+let searchRequestId = 0;
 
 const fakeResult: SearchResult[] = [
 	{
@@ -48,6 +50,8 @@ const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
 };
 
 const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
+	const requestId = ++searchRequestId;
+
 	if (!keyword) {
 		setPanelVisibility(false, isDesktop);
 		result = [];
@@ -57,8 +61,6 @@ const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 	if (!initialized) {
 		return;
 	}
-
-	isSearching = true;
 
 	try {
 		let searchResults: SearchResult[] = [];
@@ -75,66 +77,78 @@ const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 			console.error("Pagefind is not available in production environment.");
 		}
 
+		if (requestId !== searchRequestId) {
+			return;
+		}
+
 		result = searchResults;
 		setPanelVisibility(result.length > 0, isDesktop);
 	} catch (error) {
+		if (requestId !== searchRequestId) {
+			return;
+		}
 		console.error("Search error:", error);
 		result = [];
 		setPanelVisibility(false, isDesktop);
-	} finally {
-		isSearching = false;
 	}
 };
 
 onMount(() => {
 	const initializeSearch = () => {
+		if (initialized) return;
 		initialized = true;
 		pagefindLoaded =
 			typeof window !== "undefined" &&
 			!!window.pagefind &&
 			typeof window.pagefind.search === "function";
-		console.log("Pagefind status on init:", pagefindLoaded);
-		if (keywordDesktop) search(keywordDesktop, true);
-		if (keywordMobile) search(keywordMobile, false);
+		if (keywordDesktop) {
+			prevKeywordDesktop = keywordDesktop;
+			void search(keywordDesktop, true);
+		}
+		if (keywordMobile) {
+			prevKeywordMobile = keywordMobile;
+			void search(keywordMobile, false);
+		}
 	};
 
 	if (import.meta.env.DEV) {
-		console.log(
-			"Pagefind is not available in development mode. Using mock data.",
+		initializeSearch();
+		return;
+	}
+
+	const onPagefindReady = () => {
+		initializeSearch();
+	};
+	const onPagefindLoadError = () => {
+		console.warn(
+			"Pagefind load error event received. Search functionality will be limited.",
 		);
 		initializeSearch();
-	} else {
-		document.addEventListener("pagefindready", () => {
-			console.log("Pagefind ready event received.");
-			initializeSearch();
-		});
-		document.addEventListener("pagefindloaderror", () => {
-			console.warn(
-				"Pagefind load error event received. Search functionality will be limited.",
-			);
-			initializeSearch(); // Initialize with pagefindLoaded as false
-		});
+	};
 
-		// Fallback in case events are not caught or pagefind is already loaded by the time this script runs
-		setTimeout(() => {
-			if (!initialized) {
-				console.log("Fallback: Initializing search after timeout.");
-				initializeSearch();
-			}
-		}, 2000); // Adjust timeout as needed
-	}
+	document.addEventListener("pagefindready", onPagefindReady);
+	document.addEventListener("pagefindloaderror", onPagefindLoadError);
+
+	// Fallback in case events were dispatched before this component mounted
+	const fallbackTimer = window.setTimeout(() => {
+		initializeSearch();
+	}, 2000);
+
+	return () => {
+		document.removeEventListener("pagefindready", onPagefindReady);
+		document.removeEventListener("pagefindloaderror", onPagefindLoadError);
+		window.clearTimeout(fallbackTimer);
+	};
 });
 
-$: if (initialized && keywordDesktop) {
-	(async () => {
-		await search(keywordDesktop, true);
-	})();
+$: if (initialized && keywordDesktop !== prevKeywordDesktop) {
+	prevKeywordDesktop = keywordDesktop;
+	void search(keywordDesktop, true);
 }
 
-$: if (initialized && keywordMobile) {
-	(async () => {
-		await search(keywordMobile, false);
-	})();
+$: if (initialized && keywordMobile !== prevKeywordMobile) {
+	prevKeywordMobile = keywordMobile;
+	void search(keywordMobile, false);
 }
 </script>
 
