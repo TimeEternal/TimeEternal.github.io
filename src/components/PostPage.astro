@@ -1,7 +1,12 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { getPostUrlBySlug } from "@utils/url-utils";
+import type { Page } from "astro";
 import PostCard from "./PostCard.astro";
+
+interface Props {
+	page: Page<CollectionEntry<"posts">>;
+}
 
 const { page } = Astro.props;
 

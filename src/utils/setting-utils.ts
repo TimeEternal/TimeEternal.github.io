@@ -7,27 +7,51 @@ import {
 import { expressiveCodeConfig } from "@/config";
 import type { LIGHT_DARK_MODE } from "@/types/config";
 
+const FALLBACK_HUE = 250;
+
+function readStorage(key: string): string | null {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+function writeStorage(key: string, value: string): void {
+	try {
+		localStorage.setItem(key, value);
+	} catch {
+		// Ignore storage errors (e.g. private browsing / restricted storage)
+	}
+}
+
+function isValidTheme(value: string | null): value is LIGHT_DARK_MODE {
+	return value === LIGHT_MODE || value === DARK_MODE || value === AUTO_MODE;
+}
+
 export function getDefaultHue(): number {
-	const fallback = "250";
 	const configCarrier = document.getElementById("config-carrier");
-	return Number.parseInt(configCarrier?.dataset.hue || fallback, 10);
+	const parsed = Number.parseInt(configCarrier?.dataset.hue ?? "", 10);
+	return Number.isNaN(parsed) ? FALLBACK_HUE : parsed;
 }
 
 export function getHue(): number {
-	const stored = localStorage.getItem("hue");
-	return stored ? Number.parseInt(stored, 10) : getDefaultHue();
+	const stored = readStorage("hue");
+	if (stored !== null) {
+		const parsed = Number.parseInt(stored, 10);
+		if (!Number.isNaN(parsed)) {
+			return parsed;
+		}
+	}
+	return getDefaultHue();
 }
 
 export function setHue(hue: number): void {
-	localStorage.setItem("hue", String(hue));
-	const r = document.querySelector(":root") as HTMLElement;
-	if (!r) {
-		return;
-	}
-	r.style.setProperty("--hue", String(hue));
+	writeStorage("hue", String(hue));
+	document.documentElement.style.setProperty("--hue", String(hue));
 }
 
-export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
+export function applyThemeToDocument(theme: LIGHT_DARK_MODE): void {
 	switch (theme) {
 		case LIGHT_MODE:
 			document.documentElement.classList.remove("dark");
@@ -52,10 +76,11 @@ export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
 }
 
 export function setTheme(theme: LIGHT_DARK_MODE): void {
-	localStorage.setItem("theme", theme);
+	writeStorage("theme", theme);
 	applyThemeToDocument(theme);
 }
 
 export function getStoredTheme(): LIGHT_DARK_MODE {
-	return (localStorage.getItem("theme") as LIGHT_DARK_MODE) || DEFAULT_THEME;
+	const stored = readStorage("theme");
+	return isValidTheme(stored) ? stored : DEFAULT_THEME;
 }
