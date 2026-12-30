@@ -1,9 +1,36 @@
 .custom-md {
+    p, li {
+        line-height: 1.85;
+    }
+
+    p {
+        margin-top: 1.05em;
+        margin-bottom: 1.05em;
+    }
+
+    li {
+        margin-top: 0.35em;
+        margin-bottom: 0.35em;
+    }
+
     h1 {
         @apply text-3xl;
     }
 
+    h2 {
+        margin-top: 2.25em;
+        margin-bottom: 0.85em;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--line-divider);
+    }
+
+    h3 {
+        margin-top: 1.75em;
+        margin-bottom: 0.65em;
+    }
+
     h1, h2, h3, h4, h5, h6 {
+        scroll-margin-top: 5.5rem;
         .anchor {
             @apply transition -m-0.5 ml-[0.2ch] p-0.5 select-none opacity-0 no-underline !important;
 
@@ -32,6 +59,12 @@
             border-bottom: 1px dashed var(--link-hover);
             text-decoration: none;
         }
+    }
+
+    :not(pre) > code {
+        padding: 0.15rem 0.4rem;
+        font-size: 0.88em;
+        border-radius: 0.375rem;
     }
 
     code {
@@ -118,9 +151,13 @@
     blockquote {
         @apply not-italic border-transparent relative;
         font-weight: inherit;
+        background-color: rgba(0, 0, 0, 0.025);
+        border-radius: 0 0.75rem 0.75rem 0;
+        padding: 0.75rem 1.15rem;
 
         &:before {
-            @apply content-[''] absolute -left-1 block transition bg-[var(--btn-regular-bg)] h-full w-1 rounded-full;
+            @apply content-[''] absolute left-0 top-0 block transition h-full w-1 rounded-full;
+            background-color: color-mix(in oklch, var(--primary) 55%, transparent);
         }
 
         /* Remove the double quotes from default styles */
@@ -139,6 +176,9 @@
 }
 
 #resume-reading[hidden] { display: none; }
+:root.dark .custom-md blockquote {
+    background-color: rgba(255, 255, 255, 0.035);
+}
 .markdown-content {
     overflow-wrap: anywhere;
 }
@@ -147,9 +187,22 @@
     overflow-x: auto;
     max-width: 100%;
     overflow-wrap: normal;
+    border-collapse: collapse;
+    margin: 1.25em 0;
+}
+.markdown-content thead {
+    background-color: rgba(0, 0, 0, 0.035);
+}
+:root.dark .markdown-content thead {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+.markdown-content th {
+    font-weight: 600;
 }
 .markdown-content :is(th, td) {
     min-width: 7rem;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--line-divider);
 }
 .markdown-content :is(table, pre) {
     scrollbar-width: thin;
@@ -159,6 +212,9 @@
     .markdown-content .expressive-code pre {
         font-size: 0.875rem;
         overflow-x: auto;
+    }
+    .markdown-content .copy-btn {
+        opacity: 0.85;
     }
     .markdown-content [data-overflow-hint]::after {
         content: attr(data-overflow-hint);
