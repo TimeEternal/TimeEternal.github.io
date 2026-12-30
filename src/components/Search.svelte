@@ -91,13 +91,17 @@ async function togglePanel() {
 
 function dismiss(event: Event) {
 	if (!open) return;
-	const inside = event.composedPath().some(
-		(node) => node instanceof Element && node.matches("#search-panel, #search-switch, #search-bar"),
-	);
+	const inside = event
+		.composedPath()
+		.some(
+			(node) =>
+				node instanceof Element &&
+				node.matches("#search-panel, #search-switch, #search-bar"),
+		);
 	if (!inside) closePanel();
 }
 
-function escape(event: KeyboardEvent) {
+function handleEscape(event: KeyboardEvent) {
 	if (!open || event.key !== "Escape") return;
 	const control = toggle.offsetWidth ? toggle : desktopInput;
 	control.focus();
@@ -105,7 +109,7 @@ function escape(event: KeyboardEvent) {
 }
 </script>
 
-<svelte:window on:keydown={escape} on:click={dismiss} on:focusin={dismiss} />
+<svelte:window on:keydown={handleEscape} on:click={dismiss} on:focusin={dismiss} />
 
 <!-- search bar for desktop view -->
 <div id="search-bar" class="hidden lg:flex transition-all items-center h-11 mr-2 rounded-lg

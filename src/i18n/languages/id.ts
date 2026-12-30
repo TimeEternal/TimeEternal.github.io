@@ -9,7 +9,8 @@ export const id: Translation = {
 	[Key.searching]: "Mencari…",
 	[Key.searchFailed]: "Pencarian tidak tersedia",
 	[Key.retry]: "Coba lagi",
-	[Key.searchEmpty]: "Artikel tidak ditemukan. Coba kata kunci yang lebih pendek.",
+	[Key.searchEmpty]:
+		"Artikel tidak ditemukan. Coba kata kunci yang lebih pendek.",
 	[Key.searchCount]: "Artikel ditemukan: {count}",
 	[Key.searchHint]: "Cari di judul atau isi artikel",
 	[Key.contents]: "Daftar isi",
