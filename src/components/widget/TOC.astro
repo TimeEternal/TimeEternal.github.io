@@ -127,12 +127,14 @@ class TableOfContents extends HTMLElement {
             this.tocEntries[i]?.classList.remove(this.visibleClass);
             i--;
         }
+        this.tocEl?.querySelector('[aria-current]')?.removeAttribute('aria-current');
         if (min > max) {
             this.activeIndicator?.setAttribute("style", "opacity: 0");
         } else {
             const minEntry = this.tocEntries[min];
             const maxEntry = this.tocEntries[max];
             if (!minEntry || !maxEntry) return;
+            minEntry.setAttribute('aria-current', 'location');
             const parentOffset = this.tocEl?.getBoundingClientRect().top || 0;
             const scrollOffset = this.tocEl?.scrollTop || 0;
             const top = minEntry.getBoundingClientRect().top - parentOffset + scrollOffset;

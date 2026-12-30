@@ -24,7 +24,7 @@
         @apply top-[5.25rem] rounded-[var(--radius-large)] overflow-hidden bg-[var(--float-panel-bg)] transition shadow-xl dark:shadow-none
     }
     .float-panel-closed {
-        @apply -translate-y-1 opacity-0 pointer-events-none
+        @apply invisible -translate-y-1 opacity-0 pointer-events-none
     }
     .search-panel mark {
         @apply bg-transparent text-[var(--primary)]
@@ -149,4 +149,18 @@
         color: var(--codeblock-bg);
     }
   }
+}
+:where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+#reading-progress {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 3px;
+    background: var(--primary);
+    z-index: 100;
+    transform: scaleX(0);
+    transform-origin: left;
+    pointer-events: none;
 }

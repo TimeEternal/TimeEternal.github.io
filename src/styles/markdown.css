@@ -137,3 +137,34 @@
     }
     
 }
+
+#resume-reading[hidden] { display: none; }
+.markdown-content {
+    overflow-wrap: anywhere;
+}
+.markdown-content table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+    overflow-wrap: normal;
+}
+.markdown-content :is(th, td) {
+    min-width: 7rem;
+}
+.markdown-content :is(table, pre) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary) transparent;
+}
+@media (max-width: 767px) {
+    .markdown-content .expressive-code pre {
+        font-size: 0.875rem;
+        overflow-x: auto;
+    }
+    .markdown-content [data-overflow-hint]::after {
+        content: attr(data-overflow-hint);
+        display: block;
+        text-align: right;
+        font: 0.8rem/2 system-ui, sans-serif;
+        opacity: 0.8;
+    }
+}

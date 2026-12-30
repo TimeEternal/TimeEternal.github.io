@@ -45,7 +45,7 @@ const jsonLd = {
 <MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang={entry.data.lang} setOGTypeArticle={true} headings={headings}>
     <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
     <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
-        <div id="post-container" class:list={["card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ",
+        <div id="post-container" data-scroll-hint={i18n(I18nKey.scrollHint)} class:list={["card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ",
             {}
         ]}>
             <!-- word count and reading time -->
@@ -99,6 +99,18 @@ const jsonLd = {
             }
 
 
+            <button id="resume-reading" data-label={i18n(I18nKey.resumeReading)} hidden class="btn-plain rounded-lg px-4 h-11 mb-3"></button>
+            {siteConfig.toc.enable && headings.length > 1 && (
+                <details class="2xl:hidden rounded-xl mb-5 bg-black/5 dark:bg-white/5 px-4">
+                    <summary class="cursor-pointer py-3 font-bold">{i18n(I18nKey.contents)}</summary>
+                    <nav aria-label={i18n(I18nKey.contents)} class="max-h-64 overflow-y-auto pb-3">
+                        {headings.map(({ slug, text, depth }) => (
+                            <a href={`#${slug}`} class="block py-2.5 hover:text-[var(--primary)]"
+                               style={{paddingLeft: `${Math.max(0, depth - 2)}rem`}}>{text}</a>
+                        ))}
+                    </nav>
+                </details>
+            )}
             <Markdown class="mb-6 markdown-content onload-animation">
                 <Content />
             </Markdown>

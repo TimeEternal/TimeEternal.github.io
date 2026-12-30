@@ -232,7 +232,7 @@ function setClickOutsideToClose(panel: string, ignores: string[]) {
 }
 setClickOutsideToClose("display-setting", ["display-setting", "display-settings-switch"]);
 setClickOutsideToClose("nav-menu-panel", ["nav-menu-panel", "nav-menu-switch"]);
-setClickOutsideToClose("search-panel", ["search-panel", "search-bar", "search-switch"]);
+
 
 function loadTheme() {
 	const theme = getStoredTheme();
@@ -327,7 +327,73 @@ function showBanner() {
 	banner.classList.remove('opacity-0', 'scale-105');
 }
 
+const progress = document.createElement('div');
+progress.id = 'reading-progress';
+progress.setAttribute('aria-hidden', 'true');
+document.body.append(progress);
+let article: HTMLElement | null = null;
+let readingKey = '';
+let fraction = 0;
+const overflowObserver = new ResizeObserver(entries => {
+	for (const {target} of entries) {
+		const scrollable = target.scrollWidth > target.clientWidth + 1;
+		const wrapper = target.closest('.expressive-code') || target;
+		if (scrollable) {
+			const hint = document.getElementById('post-container')?.dataset.scrollHint;
+			if (hint) wrapper.setAttribute('data-overflow-hint', hint);
+		} else {
+			wrapper.removeAttribute('data-overflow-hint');
+		}
+		if (scrollable) target.setAttribute('tabindex', '0');
+		else target.removeAttribute('tabindex');
+	}
+});
+
+function updateProgress() {
+	if (!article) return;
+	const {top, height} = article.getBoundingClientRect();
+	const range = height - window.innerHeight;
+	fraction = range > 0 ? Math.max(0, Math.min(1, -top / range)) : 0;
+	progress.style.transform = `scaleX(${fraction})`;
+}
+
+function saveReading() {
+	if (!article || fraction < 0.02) return;
+	try {
+		if (fraction >= 0.99) localStorage.removeItem(readingKey);
+		else localStorage.setItem(readingKey, String(fraction));
+	} catch { /* Storage may be disabled. */ }
+}
+
+function initReading() {
+	overflowObserver.disconnect();
+	article = document.querySelector<HTMLElement>('#post-container .markdown-content');
+	progress.hidden = !article;
+	if (!article) return;
+	article.querySelectorAll('pre, table').forEach(el => overflowObserver.observe(el));
+	updateProgress();
+	readingKey = 'reading:' + location.pathname;
+	const resume = document.getElementById('resume-reading');
+	if (!resume || location.hash) return;
+	let last = 0;
+	try { last = Number(localStorage.getItem(readingKey)); } catch { return; }
+	if (!(last > 0 && last < 1)) return;
+	resume.textContent = resume.dataset.label!.replace("{percent}", String(Math.round(last * 100)));
+	resume.hidden = false;
+	resume.onclick = () => {
+		if (!article) return;
+		resume.hidden = true;
+		const { top, height } = article.getBoundingClientRect();
+		window.scrollBy(0, top + last * Math.max(0, height - window.innerHeight));
+	};
+}
+
+window.addEventListener('pagehide', saveReading);
+window.addEventListener('scroll', updateProgress, { passive: true });
+window.addEventListener('resize', updateProgress);
+
 function init() {
+	initReading();
 	loadTheme();
 	loadHue();
 	initBodyScrollbar();
@@ -361,6 +427,7 @@ const setup = () => {
 	});
 	swup.hooks.on('content:replace', initKatexScrollbars);
 	swup.hooks.on('visit:start', (visit) => {
+		saveReading();
 		// change banner height immediately when a link is clicked
 		const bodyElement = document.querySelector('body');
 		if (bodyElement) {
@@ -384,6 +451,7 @@ const setup = () => {
 		}
 	});
 	swup.hooks.on('page:view', () => {
+		initReading();
 		// keep the temp high element visible until visit:end completes
 		const heightExtend = document.getElementById('page-height-extend');
 		if (heightExtend) {
