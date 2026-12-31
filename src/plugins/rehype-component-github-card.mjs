@@ -99,7 +99,13 @@ export function GithubCardComponent(properties, children) {
           })
           .catch(() => {
             const c = document.getElementById(cardId + '-card');
-            c?.classList.add("fetch-error");
+            if (c) {
+              c.classList.remove("fetch-waiting");
+              c.classList.add("fetch-error");
+            }
+            setText('description', '前往 GitHub 查看仓库详情与最新动态');
+            const infobarEl = document.getElementById(cardId + '-infobar');
+            if (infobarEl) infobarEl.style.display = 'none';
             console.warn("[GITHUB-CARD] (Error) Loading card for " + ${repoLabel} + " | " + cardId + ".");
           });
       })();
@@ -118,7 +124,12 @@ export function GithubCardComponent(properties, children) {
 		[
 			nTitle,
 			nDescription,
-			h("div", { class: "gc-infobar" }, [nStars, nForks, nLicense, nLanguage]),
+			h(`div#${cardUuid}-infobar`, { class: "gc-infobar" }, [
+				nStars,
+				nForks,
+				nLicense,
+				nLanguage,
+			]),
 			nScript,
 		],
 	);
