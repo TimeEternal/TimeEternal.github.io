@@ -148,8 +148,8 @@ importers:
         specifier: 2.6.12
         version: 2.6.12
       '@rollup/plugin-yaml':
-        specifier: ^4.1.2
-        version: 4.1.2(rollup@2.80.0)
+        specifier: ^5.0.0
+        version: 5.1.0(rollup@2.80.0)
       '@types/hast':
         specifier: ^3.0.5
         version: 3.0.5
@@ -163,8 +163,8 @@ importers:
         specifier: ^2.16.2
         version: 2.16.2
       postcss-import:
-        specifier: ^16.2.0
-        version: 16.2.0(postcss@8.5.35)
+        specifier: ^17.0.0
+        version: 17.0.1(postcss@8.5.35)
       postcss-nesting:
         specifier: ^14.0.0
         version: 14.0.3(postcss@8.5.35)
@@ -1696,11 +1696,11 @@ packages:
     peerDependencies:
       rollup: ^1.20.0||^2.0.0
 
-  '@rollup/plugin-yaml@4.1.2':
-    resolution: {integrity: sha512-RpupciIeZMUqhgFE97ba0s98mOFS7CWzN3EJNhJkqSv9XLlWYtwVdtE6cDw6ASOF/sZVFS7kRJXftaqM2Vakdw==}
+  '@rollup/plugin-yaml@5.1.0':
+    resolution: {integrity: sha512-PtZSpZ8+v6G2de5md+dlPxiKsa6uZowdUPRISBFyMQl3SpcnnC3z7YspA8hGj0j+vUjVK51/u5MqnNN3XuXBog==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
-      rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0
+      rollup: ^2.78.0||^3.0.0||^4.0.0||^5.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
@@ -3956,9 +3956,9 @@ packages:
     peerDependencies:
       postcss: ^8.0.0
 
-  postcss-import@16.2.0:
-    resolution: {integrity: sha512-0mQUGlSp87Zl70K58RNwQAN1WS9plFE6KWGui9nyK6ninduMyjW/Khaoy/BpBoFTBh7ndAvAKrSKVbwy6vd/BA==}
-    engines: {node: '>=18.0.0'}
+  postcss-import@17.0.1:
+    resolution: {integrity: sha512-lthLZRa+sMc/xo+lG7TMUvOviwP9ngR0VULnvfXTyOE3JIc0mFrbjcubI6Jx52X+B3IKt9yfp6wwVWE768JezA==}
+    engines: {node: '>=22.0.0'}
     peerDependencies:
       postcss: ^8.0.0
 
@@ -6840,7 +6840,7 @@ snapshots:
       resolve: 1.22.14
       rollup: 2.80.0
 
-  '@rollup/plugin-yaml@4.1.2(rollup@2.80.0)':
+  '@rollup/plugin-yaml@5.1.0(rollup@2.80.0)':
     dependencies:
       '@rollup/pluginutils': 5.6.1(rollup@2.80.0)
       js-yaml: 4.3.3
@@ -9657,7 +9657,7 @@ snapshots:
       read-cache: 1.0.2
       resolve: 1.22.14
 
-  postcss-import@16.2.0(postcss@8.5.35):
+  postcss-import@17.0.1(postcss@8.5.35):
     dependencies:
       postcss: 8.5.35
       postcss-value-parser: 4.2.0
