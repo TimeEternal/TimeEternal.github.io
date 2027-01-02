@@ -30,7 +30,7 @@
     "@iconify-json/fa6-regular": "^1.2.4",
     "@iconify-json/fa6-solid": "^1.2.4",
     "@iconify-json/material-symbols": "^1.2.102",
-    "@iconify/svelte": "^4.2.0",
+    "@iconify/svelte": "^5.0.0",
     "@swup/astro": "^1.7.0",
     "@tailwindcss/typography": "^0.5.20",
     "astro": "5.18.2",
@@ -38,7 +38,7 @@
     "astro-icon": "^1.1.5",
     "hastscript": "^9.0.3",
     "katex": "^0.19.1",
-    "markdown-it": "^14.1.1",
+    "markdown-it": "^15.0.0",
     "mdast-util-to-string": "^4.0.0",
     "overlayscrollbars": "^2.17.1",
     "pagefind": "^1.6.0",
@@ -48,8 +48,8 @@
     "rehype-components": "^0.3.0",
     "rehype-katex": "^7.0.1",
     "rehype-slug": "^6.0.0",
-    "remark-directive": "^3.0.1",
-    "remark-directive-rehype": "^1.0.0",
+    "remark-directive": "^4.0.0",
+    "remark-directive-rehype": "^0.4.2",
     "remark-github-admonitions-to-directives": "^1.0.5",
     "remark-math": "^6.0.0",
     "remark-sectionize": "^2.1.0",
@@ -64,13 +64,13 @@
   "devDependencies": {
     "@astrojs/ts-plugin": "^1.11.1",
     "@biomejs/biome": "2.6.12",
-    "@rollup/plugin-yaml": "^4.1.2",
+    "@rollup/plugin-yaml": "^5.0.0",
     "@types/hast": "^3.0.5",
     "@types/markdown-it": "^14.1.2",
     "@types/mdast": "^4.0.4",
     "@types/sanitize-html": "^2.16.2",
-    "postcss-import": "^16.2.0",
+    "postcss-import": "^17.0.0",
     "postcss-nesting": "^13.0.2"
   },
-  "packageManager": "pnpm@9.14.4"
+  "packageManager": "pnpm@9.15.9"
 }
