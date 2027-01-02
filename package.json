@@ -72,5 +72,5 @@
     "postcss-import": "^16.2.0",
     "postcss-nesting": "^13.0.2"
   },
-  "packageManager": "pnpm@9.14.4"
+  "packageManager": "pnpm@12.31.0"
 }
