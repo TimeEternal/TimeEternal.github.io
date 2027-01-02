@@ -32,9 +32,43 @@
 - **框架与主题**：[Astro 5](https://astro.build/) + [Fuwari](https://github.com/saicaca/fuwari)
 - **界面与样式**：Svelte 5、Tailwind CSS、Swup（无刷新页面切换）、PhotoSwipe（图片预览）
 - **内容与检索**：Expressive Code（代码块增强）、KaTeX（数学公式）、[Pagefind](https://pagefind.app/)（静态全文搜索）
-- **代码规范与部署**：TypeScript、Biome、pnpm、GitHub Actions 自动构建并部署至 GitHub Pages
+- **代码规范与验证**：TypeScript（`--isolatedDeclarations`）、Biome、Node.js 内置测试运行器（`node:test`）、pnpm、GitHub Actions 自动构建并部署至 GitHub Pages
 
-## 本地开发
+## 工程架构与性能优化 (Architecture & Performance)
+
+```mermaid
+flowchart LR
+    subgraph Build["Build-Time Content & Markdown Pipeline"]
+        CC["astro:content (posts)"] --> CU["content-utils.ts (Single-Flight Cache)"]
+        CU --> PQ["post-query.ts (Pure Catalog & Filter Domain)"]
+        MD["Markdown & Directives"] --> DP["directives.ts (Remark/Rehype Registry)"]
+    end
+
+    subgraph Runtime["Client-Side Interactive Runtime"]
+        PQ --> AP["ArchivePanel.svelte (UTC Year Grouping)"]
+        DP --> GC["GitHub Repo Cards (sessionStorage TTL Cache)"]
+        PF["Pagefind Static Index"] --> SR["Search.svelte (120ms Debounce + 32-Entry LRU)"]
+        VP["Scroll & Resize Events (passive)"] --> RAF["Layout.astro & TOC.astro (rAF Read/Write Batching)"]
+    end
+```
+
+### 1. 纯函数领域模型与构建期 Single-Flight 缓存
+- **纯函数文章目录与筛选模块（[`src/utils/post-query.ts`](./src/utils/post-query.ts)）**：将目录构建与归档检索解耦为与 Astro 运行时无关的纯函数——`buildPostCatalog` 在不修改原始输入对象的前提下完成草稿过滤、UTC 时间戳降序排列（同时间戳按 `slug` 确定性排序）、前后篇导航链（`prevSlug` / `nextSlug`）注入、无正文列表投影（`postsForList`）以及单篇文章内重复标签去重与大小写无关聚合；`parseArchiveFilterParams`、`filterPosts` 与 `groupPostsByYear` 统一处理 URL 查询参数、组件默认过滤属性与谓词筛选。
+- **构建期 `getCollection("posts")` Single-Flight 记忆化（[`src/utils/content-utils.ts`](./src/utils/content-utils.ts)）**：`getSortedPosts`、`getSortedPostsList`、`getTagList` 与 `getCategoryList` 共享同一个 `loadPostCatalog()` Promise（生产构建无限期复用，开发模式 `250ms` TTL，异常自动驱逐缓存并可通过 `clearContentCache()` 重置），将原本分散在分页路由、侧边栏、标签/分类组件与 RSS 生成中的 **40+ 次集合查询与重复排序收敛为单次遍历**。
+
+### 2. 声明式 Markdown / Rehype 指令注册表
+- **统一类型化指令管线（[`src/plugins/directives.ts`](./src/plugins/directives.ts)）**：收拢原有的零散脚本插件，由 `parseDirectiveNode()` 为文档内所有指令节点分配递增序号（`data-directive-seq`）与自定义标题标记（`has-directive-label`），并通过 `createDirectiveComponents()` 向 [`astro.config.mjs`](./astro.config.mjs) 的 `rehype-components` 注入可扩展组件表：
+  - **提示块（`AdmonitionComponent`）**：支持 `note`、`tip`、`important`、`caution`、`warning` 五类容器指令及 GitHub 风格 `> [!NOTE]` 语法，克隆标题 HAST 节点以避免原地变异。
+  - **确定性 GitHub 仓库卡片（`GithubCardComponent`）**：通过 `buildGithubCardId(repo, sequence)` 基于 FNV-1a 哈希与文档序号生成稳定的 `GC-<hash>-<seq>` DOM ID（替代随机 ID，保证 SSG 输出可复现），并在浏览器端引入 `sessionStorage` 缓存（键前缀 `gh-card:v1:`，`30` 分钟 TTL）与降级提示，避免 Swup 无刷新切换时频繁触发 GitHub REST API 未认证速率限制。
+
+### 3. 客户端运行时与渲染管线优化
+- **Pagefind 搜索防抖与 LRU 缓存（[`src/components/Search.svelte`](./src/components/Search.svelte)）**：引入 `120ms` 输入防抖、单调递增 `requestId` 过期响应丢弃、单次最多 `20` 条结果并发水合、**32 条容量的 LRU 查询缓存**（回退/重复输入零网络开销即时命中），以及 `pagefind.js` 动态导入失败时的查询串重试机制。
+- **被动监听与 `requestAnimationFrame` 读写分离（[`src/layouts/Layout.astro`](./src/layouts/Layout.astro)、[`src/components/widget/TOC.astro`](./src/components/widget/TOC.astro)）**：
+  - 全局 `scroll` / `resize` 均采用 `{ passive: true }` 监听并通过 `requestAnimationFrame` 合并至 `syncViewportChrome()`，先一次性读取视口与正文几何信息，再批量写入阅读进度条 `scaleX`、返回顶部按钮、导航栏及 Banner 高度变量；代码块与表格横向溢出检测通过 `ResizeObserver` 先读后写批量更新属性，KaTeX 公式滚动条通过 `IntersectionObserver` 按需懒加载。
+  - 目录自定义元素 `<table-of-contents>` 基于 `IntersectionObserver` 追踪可见章节，并在 `requestAnimationFrame` 回调 `syncActiveHeadingsAndScroll()` 中先集中采集 `getBoundingClientRect()` 布局指标，再统一更新激活类名、`aria-current="location"`、高亮指示器位置与平滑滚动偏移，彻底消除强制同步布局抖动（Forced Synchronous Layout Thrashing）。
+- **UTC 一致性归档分组（[`src/components/ArchivePanel.svelte`](./src/components/ArchivePanel.svelte)、[`src/utils/date-utils.ts`](./src/utils/date-utils.ts)）**：统一使用 `getUtcYear`、`formatDateToYYYYMMDD` 与 `formatMonthDay` 提取 UTC 日历字段，避免跨时区构建或客户端水合时出现跨年/跨日偏移。
+
+## 本地开发与验证 (Development & Testing)
 
 环境要求：Node.js 22+ 与 [pnpm](https://pnpm.io/)。
 
@@ -42,29 +76,43 @@
 # 安装依赖
 pnpm install
 
-# 启动本地预览服务器
+# 启动本地开发预览服务器
 pnpm dev
 
-# 新建文章（生成至 src/content/posts/）
+# 新建文章（脚手架生成至 src/content/posts/）
 pnpm new-post -- <slug>
 
-# 类型检查与格式化
-pnpm check
-pnpm format
+# 运行单元测试（12 项用例：覆盖日期/URL 工具、目录缓存与筛选、Markdown 指令渲染）
+pnpm test
 
-# 生产构建（Astro + Pagefind 索引）
-pnpm build
+# Astro 模板诊断与 TypeScript isolatedDeclarations 严格类型检查
+pnpm run check
+pnpm run type-check
+
+# Biome 代码检查与格式化
+pnpm run lint
+pnpm run format
+
+# 生产构建（Astro 静态生成 + Pagefind 全文索引）与本地预览
+pnpm run build
 pnpm preview
 ```
+
+贡献指南与自定义指令编写规范请参阅 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
 
 ### 目录结构
 
 ```text
 .
 ├── src/
+│   ├── components/         # Svelte 交互组件（Search / ArchivePanel）与 Astro 视图组件（TOC 等）
 │   ├── config.ts           # 站点、导航、个人资料与协议配置
 │   ├── content/posts/      # 博客文章（Markdown）
-│   └── content/spec/       # 独立页面（如 about.md）
+│   ├── content/spec/       # 独立页面（如 about.md）
+│   ├── layouts/            # 全局页面骨架与视口滚动同步管线（Layout.astro）
+│   ├── plugins/            # Remark/Rehype 指令注册表（directives.ts）与 Expressive Code 插件
+│   └── utils/              # 纯函数目录查询（post-query.ts）、集合缓存（content-utils.ts）与日期/URL 工具
+├── tests/                  # Node.js 单元测试套件与 TS 路径别名/astro:content 测试桩
 ├── public/
 │   ├── images/             # 文章插图与封面资源
 │   └── downloads/          # 文章配套源码与互动实验文件
