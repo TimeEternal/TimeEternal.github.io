@@ -331,30 +331,111 @@ const progress = document.createElement('div');
 progress.id = 'reading-progress';
 progress.setAttribute('aria-hidden', 'true');
 document.body.append(progress);
+
+const NAVBAR_HEIGHT = 72;
+const MAIN_PANEL_EXCESS_HEIGHT = MAIN_PANEL_OVERLAPS_BANNER_HEIGHT * 16;
+
 let article: HTMLElement | null = null;
 let readingKey = '';
 let fraction = 0;
-const overflowObserver = new ResizeObserver(entries => {
-	for (const {target} of entries) {
-		const scrollable = target.scrollWidth > target.clientWidth + 1;
-		const wrapper = target.closest('.expressive-code') || target;
-		if (scrollable) {
-			const hint = document.getElementById('post-container')?.dataset.scrollHint;
-			if (hint) wrapper.setAttribute('data-overflow-hint', hint);
+let currentScrollHint = '';
+let scrollRafId: number | null = null;
+let resizeRafId: number | null = null;
+let visitEndTimer: number | null = null;
+
+const backToTopBtn = document.getElementById('back-to-top-btn');
+const toc = document.getElementById('toc-wrapper');
+const navbar = document.getElementById('navbar-wrapper');
+
+const overflowObserver = new ResizeObserver((entries) => {
+	// Read scrollability of all resized blocks before mutating attributes to avoid layout thrashing
+	const updates = entries.map(({ target }) => ({
+		target,
+		wrapper: target.closest('.expressive-code') || target,
+		scrollable: target.scrollWidth > target.clientWidth + 1,
+	}));
+
+	for (const { target, wrapper, scrollable } of updates) {
+		if (scrollable && currentScrollHint) {
+			wrapper.setAttribute('data-overflow-hint', currentScrollHint);
 		} else {
 			wrapper.removeAttribute('data-overflow-hint');
 		}
-		if (scrollable) target.setAttribute('tabindex', '0');
-		else target.removeAttribute('tabindex');
+		if (scrollable) {
+			target.setAttribute('tabindex', '0');
+		} else {
+			target.removeAttribute('tabindex');
+		}
 	}
 });
 
-function updateProgress() {
-	if (!article) return;
-	const {top, height} = article.getBoundingClientRect();
-	const range = height - window.innerHeight;
-	fraction = range > 0 ? Math.max(0, Math.min(1, -top / range)) : 0;
-	progress.style.transform = `scaleX(${fraction})`;
+function syncViewportChrome(includeBannerResize = false) {
+	// Read phase: gather all viewport and element geometry in a single pass
+	const viewportHeight = window.innerHeight;
+	const viewportWidth = window.innerWidth;
+	const scrollTop = Math.max(
+		window.scrollY,
+		document.body.scrollTop,
+		document.documentElement.scrollTop,
+	);
+	const articleRect = article ? article.getBoundingClientRect() : null;
+	const isHomeDesktop =
+		document.body.classList.contains('lg:is-home') && viewportWidth >= 1024;
+
+	// Write phase: apply CSS variable, transform, and class updates without re-reading layout
+	if (includeBannerResize) {
+		let offset = Math.floor(viewportHeight * (BANNER_HEIGHT_EXTEND / 100));
+		offset = offset - (offset % 4);
+		document.documentElement.style.setProperty(
+			'--banner-height-extend',
+			`${offset}px`,
+		);
+	}
+
+	if (articleRect) {
+		const range = articleRect.height - viewportHeight;
+		fraction = range > 0 ? Math.max(0, Math.min(1, -articleRect.top / range)) : 0;
+		progress.style.transform = `scaleX(${fraction})`;
+	}
+
+	const bannerHeight = viewportHeight * (BANNER_HEIGHT / 100);
+	const pastBanner = scrollTop > bannerHeight;
+
+	if (backToTopBtn) {
+		backToTopBtn.classList.toggle('hide', !pastBanner);
+	}
+
+	if (bannerEnabled && toc) {
+		toc.classList.toggle('toc-hide', !pastBanner);
+	}
+
+	if (bannerEnabled && navbar) {
+		const currentBannerHeight = isHomeDesktop
+			? BANNER_HEIGHT_HOME
+			: BANNER_HEIGHT;
+		const threshold =
+			viewportHeight * (currentBannerHeight / 100) -
+			NAVBAR_HEIGHT -
+			MAIN_PANEL_EXCESS_HEIGHT -
+			16;
+		navbar.classList.toggle('navbar-hidden', scrollTop >= threshold);
+	}
+}
+
+function scheduleScrollSync() {
+	if (scrollRafId !== null) return;
+	scrollRafId = requestAnimationFrame(() => {
+		scrollRafId = null;
+		syncViewportChrome(false);
+	});
+}
+
+function scheduleResizeSync() {
+	if (resizeRafId !== null) return;
+	resizeRafId = requestAnimationFrame(() => {
+		resizeRafId = null;
+		syncViewportChrome(true);
+	});
 }
 
 function saveReading() {
@@ -367,18 +448,22 @@ function saveReading() {
 
 function initReading() {
 	overflowObserver.disconnect();
-	article = document.querySelector<HTMLElement>('#post-container .markdown-content');
+	const postContainer = document.getElementById('post-container');
+	currentScrollHint = postContainer?.dataset.scrollHint ?? '';
+	article = postContainer?.querySelector<HTMLElement>('.markdown-content') ?? null;
 	progress.hidden = !article;
 	if (!article) return;
-	article.querySelectorAll('pre, table').forEach(el => overflowObserver.observe(el));
-	updateProgress();
-	readingKey = 'reading:' + location.pathname;
+	article.querySelectorAll('pre, table').forEach((el) => overflowObserver.observe(el));
+	syncViewportChrome(false);
+	readingKey = `reading:${location.pathname}`;
 	const resume = document.getElementById('resume-reading');
 	if (!resume || location.hash) return;
 	let last = 0;
 	try { last = Number(localStorage.getItem(readingKey)); } catch { return; }
 	if (!(last > 0 && last < 1)) return;
-	resume.textContent = resume.dataset.label!.replace("{percent}", String(Math.round(last * 100)));
+	const labelTemplate = resume.dataset.label;
+	if (!labelTemplate) return;
+	resume.textContent = labelTemplate.replace('{percent}', String(Math.round(last * 100)));
 	resume.hidden = false;
 	resume.onclick = () => {
 		if (!article) return;
@@ -389,8 +474,8 @@ function initReading() {
 }
 
 window.addEventListener('pagehide', saveReading);
-window.addEventListener('scroll', updateProgress, { passive: true });
-window.addEventListener('resize', updateProgress);
+window.addEventListener('scroll', scheduleScrollSync, { passive: true });
+window.addEventListener('resize', scheduleResizeSync, { passive: true });
 
 function init() {
 	initReading();
@@ -399,6 +484,7 @@ function init() {
 	initBodyScrollbar();
 	initKatexScrollbars();
 	showBanner();
+	syncViewportChrome(true);
 }
 
 /* Load settings when entering the site */
@@ -413,63 +499,51 @@ const setup = () => {
 		document.documentElement.style.setProperty('--content-delay', '0ms');
 
 		// prevent elements from overlapping the navbar
-		if (!bannerEnabled) {
+		if (!bannerEnabled || !navbar || !document.body.classList.contains('lg:is-home')) {
 			return;
 		}
-		const threshold = window.innerHeight * (BANNER_HEIGHT / 100) - 72 - 16;
-		const navbar = document.getElementById('navbar-wrapper');
-		if (!navbar || !document.body.classList.contains('lg:is-home')) {
-			return;
-		}
-		if (document.body.scrollTop >= threshold || document.documentElement.scrollTop >= threshold) {
+		const threshold = window.innerHeight * (BANNER_HEIGHT / 100) - NAVBAR_HEIGHT - 16;
+		const scrollTop = Math.max(
+			window.scrollY,
+			document.body.scrollTop,
+			document.documentElement.scrollTop,
+		);
+		if (scrollTop >= threshold) {
 			navbar.classList.add('navbar-hidden');
 		}
 	});
 	swup.hooks.on('content:replace', initKatexScrollbars);
 	swup.hooks.on('visit:start', (visit) => {
+		if (visitEndTimer !== null) {
+			window.clearTimeout(visitEndTimer);
+			visitEndTimer = null;
+		}
 		saveReading();
 		// change banner height immediately when a link is clicked
-		const bodyElement = document.querySelector('body');
-		if (bodyElement) {
-			if (pathsEqual(visit.to.url, url('/'))) {
-				bodyElement.classList.add('lg:is-home');
-			} else {
-				bodyElement.classList.remove('lg:is-home');
-			}
-		}
+		document.body.classList.toggle('lg:is-home', pathsEqual(visit.to.url, url('/')));
 
 		// increase the page height during page transition to prevent the scrolling animation from jumping
 		const heightExtend = document.getElementById('page-height-extend');
-		if (heightExtend) {
-			heightExtend.classList.remove('hidden');
-		}
+		heightExtend?.classList.remove('hidden');
 
 		// Hide the TOC while scrolling back to top
-		const toc = document.getElementById('toc-wrapper');
-		if (toc) {
-			toc.classList.add('toc-not-ready');
-		}
+		toc?.classList.add('toc-not-ready');
 	});
 	swup.hooks.on('page:view', () => {
 		initReading();
 		// keep the temp high element visible until visit:end completes
 		const heightExtend = document.getElementById('page-height-extend');
-		if (heightExtend) {
-			heightExtend.classList.remove('hidden');
-		}
+		heightExtend?.classList.remove('hidden');
 	});
 	swup.hooks.on('visit:end', () => {
-		setTimeout(() => {
+		if (visitEndTimer !== null) {
+			window.clearTimeout(visitEndTimer);
+		}
+		visitEndTimer = window.setTimeout(() => {
+			visitEndTimer = null;
 			const heightExtend = document.getElementById('page-height-extend');
-			if (heightExtend) {
-				heightExtend.classList.add('hidden');
-			}
-
-			// Just make the transition look better
-			const toc = document.getElementById('toc-wrapper');
-			if (toc) {
-				toc.classList.remove('toc-not-ready');
-			}
+			heightExtend?.classList.add('hidden');
+			toc?.classList.remove('toc-not-ready');
 		}, 200);
 	});
 };
@@ -478,56 +552,6 @@ if (window?.swup?.hooks) {
 } else {
 	document.addEventListener('swup:enable', setup, { once: true });
 }
-
-const backToTopBtn = document.getElementById('back-to-top-btn');
-const toc = document.getElementById('toc-wrapper');
-const navbar = document.getElementById('navbar-wrapper');
-function scrollFunction() {
-	const bannerHeight = window.innerHeight * (BANNER_HEIGHT / 100);
-	const scrollTop = Math.max(document.body.scrollTop, document.documentElement.scrollTop);
-
-	if (backToTopBtn) {
-		if (scrollTop > bannerHeight) {
-			backToTopBtn.classList.remove('hide');
-		} else {
-			backToTopBtn.classList.add('hide');
-		}
-	}
-
-	if (bannerEnabled && toc) {
-		if (scrollTop > bannerHeight) {
-			toc.classList.remove('toc-hide');
-		} else {
-			toc.classList.add('toc-hide');
-		}
-	}
-
-	if (!bannerEnabled) return;
-	if (navbar) {
-		const NAVBAR_HEIGHT = 72;
-		const MAIN_PANEL_EXCESS_HEIGHT = MAIN_PANEL_OVERLAPS_BANNER_HEIGHT * 16; // The height the main panel overlaps the banner
-
-		let currentBannerHeight = BANNER_HEIGHT;
-		if (document.body.classList.contains('lg:is-home') && window.innerWidth >= 1024) {
-			currentBannerHeight = BANNER_HEIGHT_HOME;
-		}
-		const threshold = window.innerHeight * (currentBannerHeight / 100) - NAVBAR_HEIGHT - MAIN_PANEL_EXCESS_HEIGHT - 16;
-		if (scrollTop >= threshold) {
-			navbar.classList.add('navbar-hidden');
-		} else {
-			navbar.classList.remove('navbar-hidden');
-		}
-	}
-}
-window.addEventListener('scroll', scrollFunction, { passive: true });
-
-function updateBannerHeightExtend() {
-	// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
-	let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
-	offset = offset - offset % 4;
-	document.documentElement.style.setProperty('--banner-height-extend', `${offset}px`);
-}
-window.addEventListener('resize', updateBannerHeightExtend, { passive: true });
 
 </script>
 

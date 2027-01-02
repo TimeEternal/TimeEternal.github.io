@@ -1,96 +1,49 @@
 <script lang="ts">
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { formatMonthDay } from "@utils/date-utils";
+import {
+	type ArchivePostSummary,
+	filterPosts,
+	groupPostsByYear,
+	parseArchiveFilterParams,
+	type YearPostGroup,
+} from "@utils/post-query";
+import { getPostUrlBySlug } from "@utils/url-utils";
 import { onMount } from "svelte";
-
-import I18nKey from "../i18n/i18nKey";
-import { i18n } from "../i18n/translation";
-import { getPostUrlBySlug } from "../utils/url-utils";
 
 export let tags: string[] = [];
 export let categories: string[] = [];
-export let sortedPosts: Post[] = [];
+export let sortedPosts: ArchivePostSummary[] = [];
 
-const params = new URLSearchParams(window.location.search);
-tags = params.has("tag") ? params.getAll("tag") : [];
-categories = params.has("category") ? params.getAll("category") : [];
-const uncategorized = params.get("uncategorized");
+let locationSearch =
+	typeof window !== "undefined" ? window.location.search : "";
 
-interface Post {
-	slug: string;
-	data: {
-		title: string;
-		tags: string[];
-		category?: string | null;
-		published: Date;
-	};
+function formatTag(tagList: string[]): string {
+	return tagList
+		.map((tag) => tag.trim())
+		.filter(Boolean)
+		.map((tag) => `#${tag}`)
+		.join(" ");
 }
 
-interface Group {
-	year: number;
-	posts: Post[];
-}
-
-let groups: Group[] = [];
-
-function toDate(value: Date | string): Date {
-	return value instanceof Date ? value : new Date(value);
-}
-
-function formatDate(date: Date | string) {
-	const d = toDate(date);
-	const month = (d.getMonth() + 1).toString().padStart(2, "0");
-	const day = d.getDate().toString().padStart(2, "0");
-	return `${month}-${day}`;
-}
-
-function formatTag(tagList: string[]) {
-	return tagList.map((t) => `#${t}`).join(" ");
-}
+$: criteria = parseArchiveFilterParams(new URLSearchParams(locationSearch), {
+	tags,
+	categories,
+});
+$: groups = groupPostsByYear(
+	filterPosts(sortedPosts, criteria),
+) as YearPostGroup<ArchivePostSummary>[];
 
 onMount(() => {
-	let filteredPosts: Post[] = sortedPosts;
-
-	if (tags.length > 0) {
-		filteredPosts = filteredPosts.filter(
-			(post) =>
-				Array.isArray(post.data.tags) &&
-				post.data.tags.some((tag) => tags.includes(tag)),
-		);
-	}
-
-	if (categories.length > 0) {
-		filteredPosts = filteredPosts.filter((post) => {
-			const category = post.data.category?.trim();
-			return category ? categories.includes(category) : false;
-		});
-	}
-
-	if (uncategorized) {
-		filteredPosts = filteredPosts.filter((post) => !post.data.category?.trim());
-	}
-
-	const grouped = filteredPosts.reduce(
-		(acc, post) => {
-			const year = toDate(post.data.published).getFullYear();
-			if (!acc[year]) {
-				acc[year] = [];
-			}
-			acc[year].push(post);
-			return acc;
-		},
-		{} as Record<number, Post[]>,
-	);
-
-	const groupedPostsArray = Object.keys(grouped).map((yearStr) => {
-		const year = Number.parseInt(yearStr, 10);
-		return {
-			year,
-			posts: grouped[year],
-		};
-	});
-
-	groupedPostsArray.sort((a, b) => b.year - a.year);
-
-	groups = groupedPostsArray;
+	const syncLocationSearch = () => {
+		locationSearch = window.location.search;
+	};
+	syncLocationSearch();
+	window.addEventListener("popstate", syncLocationSearch);
+	return () => {
+		window.removeEventListener("popstate", syncLocationSearch);
+	};
 });
 </script>
 
@@ -121,7 +74,7 @@ onMount(() => {
                     <div class="flex flex-row justify-start items-center h-full">
                         <!-- date -->
                         <div class="w-[15%] md:w-[10%] transition text-sm text-right text-50">
-                            {formatDate(post.data.published)}
+                            {formatMonthDay(post.data.published)}
                         </div>
 
                         <!-- dot and line -->

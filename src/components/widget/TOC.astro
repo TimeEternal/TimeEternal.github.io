@@ -81,6 +81,10 @@ class TableOfContents extends HTMLElement {
     tocEntries: HTMLAnchorElement[] = [];
     active: boolean[] = [];
     activeIndicator: HTMLElement | null = null;
+    currentAriaEntry: HTMLAnchorElement | null = null;
+    rafId: number | null = null;
+    initFallbackTimer: number | null = null;
+    initialized = false;
 
     constructor() {
         super();
@@ -94,105 +98,128 @@ class TableOfContents extends HTMLElement {
     };
 
     markVisibleSection = (entries: IntersectionObserverEntry[]) => {
-        entries.forEach((entry) => {
-            const id = entry.target.children[0]?.getAttribute("id");
+        for (const entry of entries) {
+            const firstElement = entry.target.firstElementChild;
+            const id = firstElement?.getAttribute("id");
             const idx = id ? this.headingIdxMap.get(id) : undefined;
-            if (idx !== undefined)
+            if (idx !== undefined) {
                 this.active[idx] = entry.isIntersecting;
+            }
 
-            if (entry.isIntersecting && this.anchorNavTarget === entry.target.firstChild)
+            if (entry.isIntersecting && this.anchorNavTarget === firstElement) {
                 this.anchorNavTarget = null;
-        });
+            }
+        }
 
-        if (!this.active.includes(true))
+        if (!this.active.includes(true)) {
             this.fallback();
+        }
         this.update();
     };
 
-    toggleActiveHeading = () => {
+    syncActiveHeadingsAndScroll = () => {
         let i = this.active.length - 1;
-        let min = this.active.length - 1;
+        let min = this.active.length;
         let max = -1;
+
         while (i >= 0 && !this.active[i]) {
-            this.tocEntries[i]?.classList.remove(this.visibleClass);
             i--;
         }
         while (i >= 0 && this.active[i]) {
-            this.tocEntries[i]?.classList.add(this.visibleClass);
             min = Math.min(min, i);
             max = Math.max(max, i);
             i--;
         }
-        while (i >= 0) {
-            this.tocEntries[i]?.classList.remove(this.visibleClass);
-            i--;
+
+        const hasActiveRange = min <= max;
+        const minEntry = hasActiveRange ? this.tocEntries[min] : undefined;
+        const maxEntry = hasActiveRange ? this.tocEntries[max] : undefined;
+
+        // Read all layout metrics before mutating classes/styles to prevent forced layout thrashing
+        let indicatorTop = 0;
+        let indicatorHeight = 0;
+        let nextScrollTop: number | null = null;
+
+        if (this.tocEl && minEntry && maxEntry) {
+            const tocRect = this.tocEl.getBoundingClientRect();
+            const scrollOffset = this.tocEl.scrollTop;
+            const tocHeight = this.tocEl.clientHeight;
+            const minRect = minEntry.getBoundingClientRect();
+            const maxRect = maxEntry.getBoundingClientRect();
+
+            indicatorTop = minRect.top - tocRect.top + scrollOffset;
+            indicatorHeight = maxRect.bottom - minRect.top;
+
+            if (!this.anchorNavTarget) {
+                nextScrollTop =
+                    maxRect.bottom - minRect.top < 0.9 * tocHeight
+                        ? minEntry.offsetTop - 32
+                        : maxEntry.offsetTop - tocHeight * 0.8;
+            }
         }
-        this.tocEl?.querySelector('[aria-current]')?.removeAttribute('aria-current');
-        if (min > max) {
-            this.activeIndicator?.setAttribute("style", "opacity: 0");
-        } else {
-            const minEntry = this.tocEntries[min];
-            const maxEntry = this.tocEntries[max];
-            if (!minEntry || !maxEntry) return;
-            minEntry.setAttribute('aria-current', 'location');
-            const parentOffset = this.tocEl?.getBoundingClientRect().top || 0;
-            const scrollOffset = this.tocEl?.scrollTop || 0;
-            const top = minEntry.getBoundingClientRect().top - parentOffset + scrollOffset;
-            const bottom = maxEntry.getBoundingClientRect().bottom - parentOffset + scrollOffset;
-            this.activeIndicator?.setAttribute("style", `top: ${top}px; height: ${bottom - top}px`);
+
+        // Write phase: mutate DOM classes, ARIA attributes, indicator style, and scroll position
+        for (let idx = 0; idx < this.tocEntries.length; idx++) {
+            const shouldBeVisible = hasActiveRange && idx >= min && idx <= max;
+            this.tocEntries[idx]?.classList.toggle(this.visibleClass, shouldBeVisible);
         }
-    };
 
-    scrollToActiveHeading = () => {
-        // If the TOC widget can accommodate both the topmost
-        // and bottommost items, scroll to the topmost item.
-        // Otherwise, scroll to the bottommost one.
+        if (this.currentAriaEntry && this.currentAriaEntry !== minEntry) {
+            this.currentAriaEntry.removeAttribute("aria-current");
+            this.currentAriaEntry = null;
+        }
 
-        if (this.anchorNavTarget || !this.tocEl) return;
-        const activeHeading =
-            document.querySelectorAll<HTMLDivElement>(`#toc .${this.visibleClass}`);
-        if (!activeHeading.length) return;
+        if (!minEntry || !maxEntry) {
+            if (this.activeIndicator) {
+                this.activeIndicator.style.opacity = "0";
+            }
+            return;
+        }
 
-        const topmost = activeHeading[0];
-        const bottommost = activeHeading[activeHeading.length - 1];
-        const tocHeight = this.tocEl.clientHeight;
+        minEntry.setAttribute("aria-current", "location");
+        this.currentAriaEntry = minEntry;
 
-        let top: number;
-        if (bottommost.getBoundingClientRect().bottom -
-            topmost.getBoundingClientRect().top < 0.9 * tocHeight)
-            top = topmost.offsetTop - 32;
-        else
-            top = bottommost.offsetTop - tocHeight * 0.8;
+        if (this.activeIndicator) {
+            this.activeIndicator.style.opacity = "1";
+            this.activeIndicator.style.top = `${indicatorTop}px`;
+            this.activeIndicator.style.height = `${indicatorHeight}px`;
+        }
 
-        this.tocEl.scrollTo({
-            top,
-            left: 0,
-            behavior: "smooth",
-        });
+        if (nextScrollTop !== null && this.tocEl) {
+            this.tocEl.scrollTo({
+                top: nextScrollTop,
+                left: 0,
+                behavior: "smooth",
+            });
+        }
     };
 
     update = () => {
-        requestAnimationFrame(() => {
-            this.toggleActiveHeading();
-            this.scrollToActiveHeading();
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+        }
+        this.rafId = requestAnimationFrame(() => {
+            this.rafId = null;
+            this.syncActiveHeadingsAndScroll();
         });
     };
 
     fallback = () => {
         if (!this.sections.length) return;
+        const viewportHeight = window.innerHeight;
 
         for (let i = 0; i < this.sections.length; i++) {
             const section = this.sections[i];
             if (!section) continue;
-            const offsetTop = section.getBoundingClientRect().top;
-            const offsetBottom = section.getBoundingClientRect().bottom;
+            const rect = section.getBoundingClientRect();
 
-            if (this.isInRange(offsetTop, 0, window.innerHeight)
-                || this.isInRange(offsetBottom, 0, window.innerHeight)
-                || (offsetTop < 0 && offsetBottom > window.innerHeight)) {
+            if (this.isInRange(rect.top, 0, viewportHeight)
+                || this.isInRange(rect.bottom, 0, viewportHeight)
+                || (rect.top < 0 && rect.bottom > viewportHeight)) {
                 this.markActiveHeading(i);
+            } else if (rect.top > viewportHeight) {
+                break;
             }
-            else if (offsetTop > window.innerHeight) break;
         }
     };
 
@@ -208,11 +235,7 @@ class TableOfContents extends HTMLElement {
         if (anchor) {
             const id = safeDecodeHash(anchor.hash);
             const idx = this.headingIdxMap.get(id);
-            if (idx !== undefined) {
-                this.anchorNavTarget = this.headings[idx] ?? null;
-            } else {
-                this.anchorNavTarget = null;
-            }
+            this.anchorNavTarget = idx !== undefined ? (this.headings[idx] ?? null) : null;
         }
     };
 
@@ -221,18 +244,31 @@ class TableOfContents extends HTMLElement {
     }
 
     connectedCallback() {
-        // wait for the onload animation to finish, which makes the `getBoundingClientRect` return correct values
+        this.initialized = false;
+        // Wait for onload animation so getBoundingClientRect reflects settled layout,
+        // with a fallback timer when prefers-reduced-motion or cached transitions skip animations.
         this.proseEl = document.querySelector(".prose");
         if (this.proseEl) {
             this.proseEl.addEventListener("animationend", this.handleAnimationEnd, { once: true });
+            this.initFallbackTimer = window.setTimeout(() => {
+                this.initFallbackTimer = null;
+                this.init();
+            }, 350);
         } else {
-            console.debug("Animation element not found");
+            this.init();
         }
     }
 
     init() {
-        this.tocEl = document.getElementById("toc-inner-wrapper");
+        if (this.initialized) return;
+        this.initialized = true;
+        if (this.initFallbackTimer !== null) {
+            window.clearTimeout(this.initFallbackTimer);
+            this.initFallbackTimer = null;
+        }
+        this.proseEl?.removeEventListener("animationend", this.handleAnimationEnd);
 
+        this.tocEl = document.getElementById("toc-inner-wrapper");
         if (!this.tocEl) return;
 
         this.tocEl.addEventListener("click", this.handleAnchorClick, {
@@ -273,16 +309,21 @@ class TableOfContents extends HTMLElement {
     }
 
     disconnectedCallback() {
-        this.proseEl?.removeEventListener("animationend", this.handleAnimationEnd);
-        for (const section of this.sections) {
-            if (section) {
-                this.observer.unobserve(section);
-            }
+        if (this.initFallbackTimer !== null) {
+            window.clearTimeout(this.initFallbackTimer);
+            this.initFallbackTimer = null;
         }
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+        this.proseEl?.removeEventListener("animationend", this.handleAnimationEnd);
         this.observer.disconnect();
         this.tocEl?.removeEventListener("click", this.handleAnchorClick, {
             capture: true,
         });
+        this.currentAriaEntry = null;
+        this.anchorNavTarget = null;
     }
 }
 

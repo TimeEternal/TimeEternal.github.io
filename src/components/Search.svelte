@@ -3,10 +3,15 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import { url } from "@utils/url-utils.ts";
-import { tick } from "svelte";
+import { onDestroy, tick } from "svelte";
 import type { PagefindClient, SearchResult } from "@/global";
 
+const SEARCH_DEBOUNCE_MS = 120;
+const MAX_SEARCH_RESULTS = 20;
+const MAX_CACHED_QUERIES = 32;
+
 let keyword = "";
+let activeQuery = "";
 let result: SearchResult[] = [];
 let status: "idle" | "loading" | "ready" | "error" = "idle";
 let open = false;
@@ -16,6 +21,9 @@ let toggle: HTMLButtonElement;
 let requestId = 0;
 let loading: Promise<PagefindClient> | undefined;
 let attempts = 0;
+let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+const queryCache = new Map<string, SearchResult[]>();
 
 const fakeResult: SearchResult[] = [
 	{
@@ -35,6 +43,33 @@ const fakeResult: SearchResult[] = [
 	},
 ];
 
+function clearPendingDebounce(): void {
+	if (debounceTimer !== undefined) {
+		clearTimeout(debounceTimer);
+		debounceTimer = undefined;
+	}
+}
+
+function getCachedResults(cacheKey: string): SearchResult[] | undefined {
+	const cached = queryCache.get(cacheKey);
+	if (!cached) return undefined;
+	queryCache.delete(cacheKey);
+	queryCache.set(cacheKey, cached);
+	return cached;
+}
+
+function setCachedResults(cacheKey: string, items: SearchResult[]): void {
+	if (queryCache.has(cacheKey)) {
+		queryCache.delete(cacheKey);
+	} else if (queryCache.size >= MAX_CACHED_QUERIES) {
+		const oldestKey = queryCache.keys().next().value;
+		if (oldestKey !== undefined) {
+			queryCache.delete(oldestKey);
+		}
+	}
+	queryCache.set(cacheKey, items);
+}
+
 async function loadIndex(): Promise<PagefindClient> {
 	const script = url("/pagefind/pagefind.js");
 	// A failed module import is cached by URL. Give retries a fresh URL.
@@ -44,21 +79,26 @@ async function loadIndex(): Promise<PagefindClient> {
 	return client;
 }
 
-function closePanel() {
+function closePanel(): void {
+	clearPendingDebounce();
 	open = false;
 	requestId++;
+	activeQuery = "";
 	status = "idle";
 	result = [];
 }
 
-async function search(value: string, desktop = false) {
-	const id = ++requestId;
-	keyword = value;
-	const query = value.trim();
-	open = !desktop || !!query;
-	result = [];
-	status = query ? "loading" : "idle";
-	if (!query) return;
+async function executeSearch(query: string, id: number): Promise<void> {
+	const cacheKey = query.toLowerCase();
+	const cached = getCachedResults(cacheKey);
+	if (cached) {
+		if (id !== requestId) return;
+		activeQuery = query;
+		result = cached;
+		status = "ready";
+		return;
+	}
+
 	try {
 		let matches = fakeResult;
 		if (import.meta.env.PROD) {
@@ -70,9 +110,12 @@ async function search(value: string, desktop = false) {
 			if (id !== requestId) return;
 			const response = await client.search(query);
 			if (id !== requestId) return;
-			matches = await Promise.all(response.results.map((item) => item.data()));
+			const boundedResults = response.results.slice(0, MAX_SEARCH_RESULTS);
+			matches = await Promise.all(boundedResults.map((item) => item.data()));
 		}
 		if (id !== requestId) return;
+		setCachedResults(cacheKey, matches);
+		activeQuery = query;
 		result = matches;
 		status = "ready";
 	} catch {
@@ -82,14 +125,65 @@ async function search(value: string, desktop = false) {
 	}
 }
 
-async function togglePanel() {
-	if (open) return closePanel();
-	void search(keyword);
+function scheduleSearch(
+	value: string,
+	desktop = false,
+	immediate = false,
+): void {
+	clearPendingDebounce();
+	const id = ++requestId;
+	keyword = value;
+	const query = value.trim();
+	open = !desktop || Boolean(query);
+
+	if (!query) {
+		activeQuery = "";
+		result = [];
+		status = "idle";
+		return;
+	}
+
+	const cached = getCachedResults(query.toLowerCase());
+	if (cached) {
+		activeQuery = query;
+		result = cached;
+		status = "ready";
+		return;
+	}
+
+	status = "loading";
+	if (immediate) {
+		void executeSearch(query, id);
+		return;
+	}
+
+	debounceTimer = setTimeout(() => {
+		debounceTimer = undefined;
+		void executeSearch(query, id);
+	}, SEARCH_DEBOUNCE_MS);
+}
+
+function handleDesktopFocus(): void {
+	const query = keyword.trim();
+	if (!query) return;
+	open = true;
+	if (query === activeQuery && status === "ready") {
+		return;
+	}
+	scheduleSearch(keyword, true, true);
+}
+
+async function togglePanel(): Promise<void> {
+	if (open) {
+		closePanel();
+		return;
+	}
+	scheduleSearch(keyword, false, true);
 	await tick();
 	mobileInput.focus();
 }
 
-function dismiss(event: Event) {
+function dismiss(event: Event): void {
 	if (!open) return;
 	const inside = event
 		.composedPath()
@@ -101,12 +195,17 @@ function dismiss(event: Event) {
 	if (!inside) closePanel();
 }
 
-function handleEscape(event: KeyboardEvent) {
+function handleEscape(event: KeyboardEvent): void {
 	if (!open || event.key !== "Escape") return;
 	const control = toggle.offsetWidth ? toggle : desktopInput;
 	control.focus();
 	closePanel();
 }
+
+onDestroy(() => {
+	clearPendingDebounce();
+	requestId++;
+});
 </script>
 
 <svelte:window on:keydown={handleEscape} on:click={dismiss} on:focusin={dismiss} />
@@ -118,8 +217,8 @@ function handleEscape(event: KeyboardEvent) {
 ">
     <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
     <input placeholder="{i18n(I18nKey.search)}" aria-label={i18n(I18nKey.search)} bind:this={desktopInput}
-           value={keyword} on:input={(event) => search(event.currentTarget.value, true)}
-           on:focus={() => search(keyword, true)} aria-controls="search-panel"
+           value={keyword} on:input={(event) => scheduleSearch(event.currentTarget.value, true)}
+           on:focus={handleDesktopFocus} aria-controls="search-panel"
            class="transition-all pl-10 text-sm bg-transparent outline-0
          h-full w-40 active:w-60 focus:w-60 text-black/80 dark:text-white/90"
     >
@@ -142,7 +241,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
   ">
         <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
         <input placeholder={i18n(I18nKey.search)} aria-label={i18n(I18nKey.search)} bind:this={mobileInput}
-               value={keyword} on:input={(event) => search(event.currentTarget.value)}
+               value={keyword} on:input={(event) => scheduleSearch(event.currentTarget.value)}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
                w-full text-black/80 dark:text-white/90"
         >
@@ -153,7 +252,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
             <p class="p-3">{i18n(I18nKey.searching)}</p>
         {:else if status === "error"}
             <div class="flex items-center justify-between pl-3">{i18n(I18nKey.searchFailed)}
-                <button class="btn-plain rounded-lg px-4 h-11" on:click={() => search(keyword)}>{i18n(I18nKey.retry)}</button>
+                <button class="btn-plain rounded-lg px-4 h-11" on:click={() => scheduleSearch(keyword, false, true)}>{i18n(I18nKey.retry)}</button>
             </div>
         {:else if status === "ready" && !result.length}
             <p class="p-3">{i18n(I18nKey.searchEmpty)}</p>
